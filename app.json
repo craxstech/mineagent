@@ -11,9 +11,10 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.rajmachawal.nexus",
+      "package": "com.rajmachawal.app",
       "versionCode": 1,
       "allowBackup": false,
+      "minSdkVersion": 28,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#101418"

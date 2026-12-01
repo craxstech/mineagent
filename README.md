@@ -1,6 +1,6 @@
-# Rajma Chawal (NEXUS)
+# Rajma Chawal
 
-An Android-first AI coding assistant built with React Native, Expo, and TypeScript. The product was designed as **NEXUS** and shipped under the display name **Rajma Chawal** with a custom Rajma logo.
+An Android-first AI coding assistant built with React Native, Expo, and TypeScript. The app is called **Rajma Chawal** with a custom Rajma logo.
 
 The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitch-reference), not from a generic chat template. It talks to real OpenAI-compatible providers, streams responses, executes sandboxed tools with approvals, and persists everything locally.
 
@@ -139,7 +139,7 @@ It runs on every push to `main` and on manual dispatch. Steps:
 4. Embed the JS bundle in the debug variant.
 5. Build `:app:assembleDebug`.
 6. Verify the APK archive, manifest, DEX, embedded bundle, and size.
-7. Copy it to `APK/NEXUS-debug.apk`, write a SHA-256 file, and upload the artifact.
+7. Copy it to `APK/rajma-chawal-debug.apk`, write a SHA-256 file, and upload the artifact.
 
 ### Publish the repository
 
@@ -156,10 +156,10 @@ Or, with GitHub CLI authenticated:
 ```bash
 gh repo create <repo> --private --source=. --remote=origin --push
 gh run watch
-gh run download --name rajma-chawal-nexus-debug --dir APK
+gh run download --name rajma-chawal-debug --dir APK
 ```
 
-The downloaded artifact contains `NEXUS-debug.apk` and its checksum. `APK/` is intentionally git-ignored; the APK is a build artifact, not source.
+The downloaded artifact contains `rajma-chawal-debug.apk` and its checksum. `APK/` is intentionally git-ignored; the APK is a build artifact, not source.
 
 ### Optional signed release APK
 
@@ -172,7 +172,7 @@ Add these repository secrets (Settings → Secrets and variables → Actions):
 | `RELEASE_KEY_ALIAS` | Key alias |
 | `RELEASE_KEY_PASSWORD` | Key password |
 
-When present, the workflow also builds `:app:assembleRelease`, re-signs it with the release key using `apksigner`, verifies the signature, and uploads `NEXUS-release.apk`. Never commit the keystore or passwords.
+When present, the workflow also builds `:app:assembleRelease`, re-signs it with the release key using `apksigner`, verifies the signature, and uploads `rajma-chawal-release.apk`. Never commit the keystore or passwords.
 
 Generate a keystore with:
 
@@ -183,9 +183,9 @@ keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
 
 ## Installation
 
-1. Download the `rajma-chawal-nexus-debug` artifact from the workflow run.
+1. Download the `rajma-chawal-debug` artifact from the workflow run.
 2. On Android, allow installs from the browser/file manager if prompted.
-3. Install `NEXUS-debug.apk` (package `com.rajmachawal.nexus`).
+3. Install `rajma-chawal-debug.apk` (package `com.rajmachawal.app`).
 4. Open the app and complete onboarding.
 5. Select NVIDIA NIM or another provider, paste the API key, test the connection, fetch models, and choose a model.
 6. Import project files from the Workspace tab. The agent only sees that app-private workspace.

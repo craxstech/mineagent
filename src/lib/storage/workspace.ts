@@ -180,7 +180,7 @@ export async function searchWorkspace(
 
 export async function readProjectInstructions(): Promise<string> {
   try {
-    const content = await readWorkspaceFile('NEXUS.md', 32_000);
+    const content = await readWorkspaceFile('RAJMA.md', 32_000);
     return content.slice(0, 8_000);
   } catch {
     return '';

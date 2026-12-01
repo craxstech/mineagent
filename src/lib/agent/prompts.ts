@@ -48,7 +48,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   );
 
   if (workspaceInstructions.trim()) {
-    sections.push(`## Project instructions (NEXUS.md)\n${workspaceInstructions.slice(0, 8_000)}`);
+    sections.push(`## Project instructions (RAJMA.md)\n${workspaceInstructions.slice(0, 8_000)}`);
   }
 
   if (fileList.length > 0) {

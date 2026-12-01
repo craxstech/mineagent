@@ -92,10 +92,10 @@ jobs:
           fi
 
           mkdir -p APK
-          cp "$SRC" APK/NEXUS-debug.apk
-          (cd APK && sha256sum NEXUS-debug.apk > NEXUS-debug.apk.sha256)
-          ls -lh APK/NEXUS-debug.apk
-          cat APK/NEXUS-debug.apk.sha256
+          cp "$SRC" APK/rajma-chawal-debug.apk
+          (cd APK && sha256sum rajma-chawal-debug.apk > rajma-chawal-debug.apk.sha256)
+          ls -lh APK/rajma-chawal-debug.apk
+          cat APK/rajma-chawal-debug.apk.sha256
 
       - name: Build signed release APK (optional)
         if: env.RELEASE_KEYSTORE_BASE64 != ''
@@ -119,22 +119,22 @@ jobs:
             --ks-key-alias "$RELEASE_KEY_ALIAS" \
             --ks-pass "env:RELEASE_STORE_PASSWORD" \
             --key-pass "env:RELEASE_KEY_PASSWORD" \
-            --out "$APK_DIR/NEXUS-release.apk" \
+            --out "$APK_DIR/rajma-chawal-release.apk" \
             "$RUNNER_TEMP/app-release-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/NEXUS-release.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/rajma-chawal-release.apk"
 
-          unzip -t "$APK_DIR/NEXUS-release.apk" > /dev/null
-          unzip -l "$APK_DIR/NEXUS-release.apk" | grep -Eq "assets/.*\.bundle"
-          (cd "$APK_DIR" && sha256sum NEXUS-release.apk > NEXUS-release.apk.sha256)
-          ls -lh "$APK_DIR/NEXUS-release.apk"
+          unzip -t "$APK_DIR/rajma-chawal-release.apk" > /dev/null
+          unzip -l "$APK_DIR/rajma-chawal-release.apk" | grep -Eq "assets/.*\.bundle"
+          (cd "$APK_DIR" && sha256sum rajma-chawal-release.apk > rajma-chawal-release.apk.sha256)
+          ls -lh "$APK_DIR/rajma-chawal-release.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: rajma-chawal-nexus-debug
+          name: rajma-chawal-debug
           path: |
-            APK/NEXUS-debug.apk
-            APK/NEXUS-debug.apk.sha256
+            APK/rajma-chawal-debug.apk
+            APK/rajma-chawal-debug.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -142,10 +142,10 @@ jobs:
         if: env.RELEASE_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
-          name: rajma-chawal-nexus-release-signed
+          name: rajma-chawal-release-signed
           path: |
-            APK/NEXUS-release.apk
-            APK/NEXUS-release.apk.sha256
+            APK/rajma-chawal-release.apk
+            APK/rajma-chawal-release.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -154,12 +154,12 @@ jobs:
           {
             echo "## Rajma Chawal APK"
             echo ""
-            echo "- Package: \`com.rajmachawal.nexus\`"
-            echo "- Debug APK: \`APK/NEXUS-debug.apk\` ($(du -h APK/NEXUS-debug.apk | cut -f1))"
-            echo "- Debug SHA-256: \`$(cut -d' ' -f1 APK/NEXUS-debug.apk.sha256)\`"
-            if [ -f APK/NEXUS-release.apk ]; then
-              echo "- Signed release APK: \`APK/NEXUS-release.apk\` ($(du -h APK/NEXUS-release.apk | cut -f1))"
-              echo "- Release SHA-256: \`$(cut -d' ' -f1 APK/NEXUS-release.apk.sha256)\`"
+            echo "- Package: \`com.rajmachawal.app\`"
+            echo "- Debug APK: \`APK/rajma-chawal-debug.apk\` ($(du -h APK/rajma-chawal-debug.apk | cut -f1))"
+            echo "- Debug SHA-256: \`$(cut -d' ' -f1 APK/rajma-chawal-debug.apk.sha256)\`"
+            if [ -f APK/rajma-chawal-release.apk ]; then
+              echo "- Signed release APK: \`APK/rajma-chawal-release.apk\` ($(du -h APK/rajma-chawal-release.apk | cut -f1))"
+              echo "- Release SHA-256: \`$(cut -d' ' -f1 APK/rajma-chawal-release.apk.sha256)\`"
             else
               echo "- Signed release APK: not built (signing secrets not configured)"
             fi

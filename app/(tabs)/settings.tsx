@@ -137,7 +137,7 @@ export default function SettingsScreen(): React.ReactElement {
           <View style={styles.profileText}>
             <Text style={[styles.profileName, { color: colors.onSurface }]}>Rajma Chawal</Text>
             <Text style={[styles.profileMeta, { color: colors.onMuted }]}>
-              NEXUS agent · v1.0.0 · Android
+              Rajma Chawal · v1.0.0 · Android
             </Text>
           </View>
           <Chip label="LOCAL-FIRST" tone="cyan" />
@@ -356,13 +356,13 @@ export default function SettingsScreen(): React.ReactElement {
         <Pressable
           accessibilityRole="link"
           onPress={() =>
-            void Linking.openURL('https://github.com/rajmachawal/nexus-android').catch(() => undefined)
+            void Linking.openURL('https://github.com/rajmachawal/rajma-chawal-android').catch(() => undefined)
           }
         >
           <Text style={[styles.aboutLink, { color: colors.primary }]}>Project documentation →</Text>
         </Pressable>
         <Text style={[styles.version, { color: colors.outline }]}>
-          Rajma Chawal · NEXUS 1.0.0 · Expo SDK 58 · React Native 0.88
+          Rajma Chawal · 1.0.0 · Expo SDK 58 · React Native 0.88
         </Text>
       </View>
     </Screen>

@@ -17,6 +17,32 @@ const DEFAULT_TIMEOUT_MS = 45_000;
 const MODELS_TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 3;
 
+// Token bucket rate limiter: ~33 requests per second (30-35 RPS range)
+const RATE_LIMIT_RPS = 33;
+const RATE_LIMIT_BURST = 35;
+let rateTokens = RATE_LIMIT_BURST;
+let lastRefill = Date.now();
+
+function refillRateTokens(): void {
+  const now = Date.now();
+  const elapsed = (now - lastRefill) / 1000;
+  rateTokens = Math.min(RATE_LIMIT_BURST, rateTokens + elapsed * RATE_LIMIT_RPS);
+  lastRefill = now;
+}
+
+async function acquireRateToken(): Promise<void> {
+  refillRateTokens();
+  if (rateTokens >= 1) {
+    rateTokens -= 1;
+    return;
+  }
+  // Wait for next token
+  const waitMs = ((1 - rateTokens) / RATE_LIMIT_RPS) * 1000;
+  await new Promise((resolve) => setTimeout(resolve, Math.ceil(waitMs)));
+  refillRateTokens();
+  rateTokens = Math.max(0, rateTokens - 1);
+}
+
 export interface ChatStreamOptions {
   config: ProviderConfig;
   model: string;
@@ -340,6 +366,7 @@ export async function streamChatCompletion(options: ChatStreamOptions): Promise<
     signal?.addEventListener('abort', abortFromCaller);
     let produced = false;
     try {
+      await acquireRateToken();
       const response = await fetch(joinUrl(config.baseUrl, '/chat/completions'), {
         method: 'POST',
         headers: buildHeaders(config),
@@ -382,6 +409,7 @@ export async function listModels(
   const abortFromCaller = (): void => controller.abort();
   signal?.addEventListener('abort', abortFromCaller);
   try {
+    await acquireRateToken();
     const response = await fetch(joinUrl(config.baseUrl, '/models'), {
       method: 'GET',
       headers: buildHeaders(config),

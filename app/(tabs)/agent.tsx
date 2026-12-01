@@ -64,8 +64,8 @@ const SUGGESTIONS = [
   {
     icon: BookOpen,
     title: 'Explain this project',
-    body: 'Read NEXUS.md and the file tree, then explain the architecture.',
-    prompt: 'Read NEXUS.md and the most important source files. Explain the architecture, entry points and extension points.',
+    body: 'Read RAJMA.md and the file tree, then explain the architecture.',
+    prompt: 'Read RAJMA.md and the most important source files. Explain the architecture, entry points and extension points.',
   },
   {
     icon: GitCompare,
