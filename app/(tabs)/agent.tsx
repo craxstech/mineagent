@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Command,
+  FileDown,
   GitCompare,
   ListTodo,
   Plus,
@@ -506,3 +507,57 @@ const styles = StyleSheet.create({
   footerList: { gap: 10, marginTop: 4 },
   orphanTools: { gap: 8 },
 });
+
+export function ExportWorkspaceButton(): React.ReactElement {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const [exporting, setExporting] = React.useState(false);
+
+  const exportToZip = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      const JSZip = (await import('jszip')).default;
+      const { listWorkspace, readWorkspaceFile } = await import('@/lib/storage/workspace');
+      
+      const entries = await listWorkspace('', true, 2000);
+      const zip = new JSZip();
+      
+      for (const entry of entries.filter((e) => !e.isDirectory && typeof e.path === 'string')) {
+        const ext = entry.path.split('.').pop()?.toLowerCase() ?? '';
+        const isText = !['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'zip', 'apk', 'aab', 'so', 'dll', 'exe', 'bin', 'class', 'keystore', 'jks', 'ttf', 'otf', 'woff', 'woff2'].includes(ext);
+        if (!isText) continue;
+        try {
+          const content = await readWorkspaceFile(entry.path);
+          zip.file(entry.path, content);
+        } catch {
+          // Skip unreadable files
+        }
+      }
+      
+      const blob = await zip.generateAsync({ type: 'blob' });
+      if (typeof navigator !== 'undefined' && 'share' in navigator) {
+        const file = new File([blob], 'rajma-chawal-workspace.zip', { type: 'application/zip' });
+        try {
+          await navigator.share({ files: [file], title: 'Rajma Chawal Workspace' });
+        } catch {
+          // Share may not work on all platforms
+        }
+      }
+    } catch (e) {
+      console.error('Export failed', e);
+    }
+    setExporting(false);
+  };
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Export workspace as ZIP"
+      onPress={exportToZip}
+      disabled={exporting}
+      style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <FileDown color={colors.primary} size={18} />
+    </Pressable>
+  );
+}
