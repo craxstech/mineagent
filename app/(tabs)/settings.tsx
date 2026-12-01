@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Gauge,
+  GitBranch,
   KeyRound,
   Moon,
   Plug,
@@ -64,6 +65,118 @@ export default function SettingsScreen(): React.ReactElement {
   const [backendUrl, setBackendUrl] = useState(settings.executionBackendUrl);
   const [backendToken, setBackendToken] = useState('');
   const [savingBackend, setSavingBackend] = useState(false);
+  const [githubRepo, setGithubRepo] = useState('');
+  const [githubPat, setGithubPat] = useState('');
+  const [githubPatStored, setGithubPatStored] = useState(false);
+  const [savingGithub, setSavingGithub] = useState(false);
+  const [testingGithub, setTestingGithub] = useState(false);
+  const [githubStatus, setGithubStatus] = useState<{ ok: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const { getGitHubConfig } = await import('@/lib/export/github');
+      const config = await getGitHubConfig();
+      if (!alive) return;
+      setGithubRepo(config.repo);
+      setGithubPatStored(Boolean(config.pat));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const testGitHubConnection = async (): Promise<{ ok: boolean; message: string }> => {
+    const { parseRepoUrl, getGitHubConfig } = await import('@/lib/export/github');
+    const effectiveRepo = githubRepo.trim() || (await getGitHubConfig()).repo;
+    const config = parseRepoUrl(effectiveRepo);
+    if (!config) {
+      return { ok: false, message: 'Repository must look like owner/repo.' };
+    }
+    const pat = githubPat.trim() || (await getGitHubConfig()).pat;
+    if (!pat) {
+      return { ok: false, message: 'Add a personal access token first.' };
+    }
+    const repoResponse = await fetch(
+      `https://api.github.com/repos/${config.owner}/${config.repo}`,
+      {
+        headers: {
+          Authorization: `Bearer ${pat}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      },
+    );
+    if (!repoResponse.ok) {
+      const body = (await repoResponse.json().catch(() => null)) as { message?: string } | null;
+      return {
+        ok: false,
+        message: repoResponse.status === 401
+          ? 'Token rejected (401). Check that it is still valid.'
+          : repoResponse.status === 404
+            ? 'Repo not found, or the token cannot read it (404).'
+            : `${body?.message ?? `HTTP ${repoResponse.status}`}`,
+      };
+    }
+    const branchResponse = await fetch(
+      `https://api.github.com/repos/${config.owner}/${config.repo}/branches/${encodeURIComponent(config.branch)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${pat}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      },
+    );
+    if (!branchResponse.ok) {
+      const body = (await branchResponse.json().catch(() => null)) as { message?: string } | null;
+      return {
+        ok: false,
+        message: `Token works, but branch "${config.branch}" is missing (${body?.message ?? branchResponse.status}). Push would fail.`,
+      };
+    }
+    return { ok: true, message: `Connected · ${config.owner}/${config.repo}@${config.branch} writable check pending` };
+  };
+
+  const saveGitHub = async (): Promise<void> => {
+    if (githubRepo.trim() && !/^[\w.-]+\/[\w.-]+/.test(githubRepo.trim())) {
+      Alert.alert('Invalid repository', 'Use owner/repo, or a full https://github.com/owner/repo URL.');
+      return;
+    }
+    setSavingGithub(true);
+    try {
+      const { saveGitHubConfig } = await import('@/lib/export/github');
+      await saveGitHubConfig(githubPat, githubRepo);
+      setGithubPat('');
+      setGithubPatStored(Boolean(githubPat.trim()));
+      setGithubStatus({
+        ok: true,
+        message: 'Saved. The token is only stored on this device.',
+      });
+    } catch (error) {
+      setGithubStatus({
+        ok: false,
+        message: error instanceof Error ? error.message : 'Could not save GitHub settings.',
+      });
+    } finally {
+      setSavingGithub(false);
+    }
+  };
+
+  const runGitHubTest = async (): Promise<void> => {
+    setTestingGithub(true);
+    setGithubStatus(null);
+    try {
+      setGithubStatus(await testGitHubConnection());
+    } catch (error) {
+      setGithubStatus({
+        ok: false,
+        message: error instanceof Error ? error.message : 'Test request failed.',
+      });
+    } finally {
+      setTestingGithub(false);
+    }
+  };
 
   const runTest = async (): Promise<void> => {
     setTesting(true);
@@ -323,6 +436,78 @@ export default function SettingsScreen(): React.ReactElement {
           </View>
           <ChevronRight color={colors.outline} size={15} />
         </Pressable>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>GITHUB</Text>
+      <Card style={styles.stack}>
+        <View style={styles.inlineTitle}>
+          <GitBranch color={colors.primary} size={15} />
+          <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Repository push</Text>
+        </View>
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          Let the agent push the workspace to GitHub. Create a token at{' '}
+          <Text style={{ fontFamily: fonts.mono }}>github.com/settings/tokens</Text> with{' '}
+          <Text style={{ fontFamily: fonts.mono }}>repo</Text> scope (classic) or{' '}
+          <Text style={{ fontFamily: fonts.mono }}>Contents: write</Text> (fine-grained). The token is
+          stored in SecureStore and is never written to SQLite, logs, or the workspace.
+        </Text>
+        <Input
+          label="Repository"
+          value={githubRepo}
+          onChangeText={setGithubRepo}
+          placeholder="owner/repo"
+          autoCapitalize="none"
+          autoCorrect={false}
+          hint="Also accepts https://github.com/owner/repo or .../tree/branch."
+        />
+        <Input
+          label="Personal access token"
+          value={githubPat}
+          onChangeText={setGithubPat}
+          placeholder={githubPatStored ? 'Saved token · enter to replace' : 'ghp_…'}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          hint="Needs read+write access to the repository contents."
+          right={<KeyRound color={colors.outline} size={14} />}
+        />
+        <View style={styles.inlineActions}>
+          <Button
+            label="Save GitHub settings"
+            onPress={() => void saveGitHub()}
+            loading={savingGithub}
+            variant="secondary"
+            size="sm"
+            style={styles.flexButton}
+          />
+          <Button
+            label="Test"
+            onPress={() => void runGitHubTest()}
+            loading={testingGithub}
+            variant="outline"
+            size="sm"
+            style={styles.testButton}
+            icon={<RefreshCw color={colors.primary} size={13} />}
+          />
+        </View>
+        {githubStatus ? (
+          <View style={styles.statusRow}>
+            {githubStatus.ok ? (
+              <CheckCircle2 color={colors.tertiary} size={13} />
+            ) : (
+              <XCircle color={colors.destructive} size={13} />
+            )}
+            <Text
+              selectable
+              style={[
+                styles.statusText,
+                { color: githubStatus.ok ? colors.tertiary : colors.destructive },
+              ]}
+            >
+              {githubStatus.message}
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       <Text style={[styles.sectionLabel, { color: colors.outline }]}>DATA & LIMITATIONS</Text>

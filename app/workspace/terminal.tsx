@@ -66,6 +66,7 @@ export default function TerminalScreen(): React.ReactElement {
   const [backendMode, setBackendMode] = useState<BackendMode>('sandbox');
   const [bundledLoading, setBundledLoading] = useState(false);
   const [bundledSize, setBundledSize] = useState<{ proot: number; rootfs: number } | null>(null);
+  const [pushStage, setPushStage] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Check bundled Linux availability on mount
@@ -101,9 +102,9 @@ export default function TerminalScreen(): React.ReactElement {
     setCommand('');
 
     let result: CommandResult;
-    
+
     if (backendMode === 'bundled') {
-      const bundledBackend = resolveBundledBackend();
+      const bundledBackend = await resolveBundledBackend();
       result = await bundledBackend.run(trimmed, {});
     } else {
       const backend = resolveExecutionBackend(remoteUrl);
@@ -139,32 +140,72 @@ export default function TerminalScreen(): React.ReactElement {
   };
 
   const handleExport = async (): Promise<void> => {
+    setBusy(true);
     try {
-      await downloadWorkspaceZip();
+      const result = await downloadWorkspaceZip();
+      const skipped = result.skipped.length;
+      Alert.alert(
+        'Workspace exported',
+        skipped > 0
+          ? `${result.files} file(s) packaged as ZIP. ${skipped} binary file(s) were skipped because the workspace reader is text-only.`
+          : `${result.files} file(s) packaged as ZIP.`,
+      );
     } catch (e) {
-      Alert.alert('Export Failed', 'Could not export workspace.');
+      Alert.alert(
+        'Export failed',
+        e instanceof Error ? e.message : 'Could not export workspace.',
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
   const handlePushGitHub = async (): Promise<void> => {
-    // First check if we have GitHub config
-    const { getGitHubConfig } = await import('@/lib/export/github');
+    const { getGitHubConfig, pushToGitHub } = await import('@/lib/export/github');
     const config = await getGitHubConfig();
-    
-    if (!config.pat) {
+
+    if (!config.repo) {
       Alert.alert(
-        'GitHub Not Configured',
-        'Add a GitHub Personal Access Token in Settings → GitHub to enable push functionality.',
+        'GitHub not configured',
+        'Add a repository (owner/repo) in Settings → GitHub, then save.',
       );
       router.push('/(tabs)/settings');
       return;
     }
-    
+    if (!config.pat) {
+      Alert.alert(
+        'GitHub not configured',
+        'Add a personal access token with repo write scope in Settings → GitHub, then save.',
+      );
+      router.push('/(tabs)/settings');
+      return;
+    }
+
+    setBusy(true);
+    setPushStage('Preparing push');
     try {
-      const result = await pushToGitHub();
-      Alert.alert(result.success ? 'Success' : 'Failed', result.message);
+      const result = await pushToGitHub('Push from Rajma Chawal terminal', {
+        onProgress: (progress) => {
+          if (progress.stage === 'blobs') {
+            setPushStage(`Uploading files ${progress.done}/${progress.total}`);
+          } else if (progress.stage === 'tree') {
+            setPushStage('Building commit tree');
+          } else if (progress.stage === 'commit') {
+            setPushStage('Creating commit');
+          } else if (progress.stage === 'ref') {
+            setPushStage('Updating branch');
+          }
+        },
+      });
+      Alert.alert(result.success ? 'Pushed' : 'Push failed', result.message);
     } catch (e) {
-      Alert.alert('Error', 'Push failed. Check GitHub token and repository permissions.');
+      Alert.alert(
+        'Push failed',
+        e instanceof Error ? e.message : 'Check the token and repository, then try again.',
+      );
+    } finally {
+      setPushStage(null);
+      setBusy(false);
     }
   };
 
@@ -309,7 +350,14 @@ export default function TerminalScreen(): React.ReactElement {
           </View>
         ))}
 
-        {busy ? <Text style={[styles.running, { color: TERMINAL_CYAN }]}>running…</Text> : null}
+        {busy ? (
+        <View style={styles.runningRow}>
+          <ActivityIndicator size="small" color={TERMINAL_CYAN} />
+          <Text style={[styles.running, { color: TERMINAL_CYAN }]}>
+            {pushStage ?? 'running…'}
+          </Text>
+        </View>
+      ) : null}
       </ScrollView>
 
       <View style={styles.quickRow}>
@@ -461,6 +509,7 @@ const styles = StyleSheet.create({
   stderr: { fontFamily: fonts.mono, fontSize: 9.5, lineHeight: 15 },
   exitMeta: { fontFamily: fonts.mono, fontSize: 8 },
   running: { fontFamily: fonts.mono, fontSize: 9.5 },
+  runningRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   quickRow: {
     flexDirection: 'row',
     gap: 5,

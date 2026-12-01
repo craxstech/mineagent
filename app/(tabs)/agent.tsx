@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   Share,
@@ -195,6 +196,7 @@ export default function AgentScreen(): React.ReactElement {
             </Text>
             <Text style={[styles.contextLabel, { color: colors.outline }]}>tok</Text>
           </View>
+          <ExportWorkspaceButton />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="New session"
@@ -508,52 +510,40 @@ const styles = StyleSheet.create({
   orphanTools: { gap: 8 },
 });
 
+/**
+ * Downloads the workspace as a ZIP through the Android share sheet.
+ * Kept as a button so the user can grab their code without leaving the chat.
+ */
 export function ExportWorkspaceButton(): React.ReactElement {
-  const router = useRouter();
   const { colors } = useTheme();
-  const [exporting, setExporting] = React.useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const exportToZip = async (): Promise<void> => {
     setExporting(true);
     try {
-      const JSZip = (await import('jszip')).default;
-      const { listWorkspace, readWorkspaceFile } = await import('@/lib/storage/workspace');
-      
-      const entries = await listWorkspace('', true, 2000);
-      const zip = new JSZip();
-      
-      for (const entry of entries.filter((e) => !e.isDirectory && typeof e.path === 'string')) {
-        const ext = entry.path.split('.').pop()?.toLowerCase() ?? '';
-        const isText = !['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'zip', 'apk', 'aab', 'so', 'dll', 'exe', 'bin', 'class', 'keystore', 'jks', 'ttf', 'otf', 'woff', 'woff2'].includes(ext);
-        if (!isText) continue;
-        try {
-          const content = await readWorkspaceFile(entry.path);
-          zip.file(entry.path, content);
-        } catch {
-          // Skip unreadable files
-        }
-      }
-      
-      const blob = await zip.generateAsync({ type: 'blob' });
-      if (typeof navigator !== 'undefined' && 'share' in navigator) {
-        const file = new File([blob], 'rajma-chawal-workspace.zip', { type: 'application/zip' });
-        try {
-          await navigator.share({ files: [file], title: 'Rajma Chawal Workspace' });
-        } catch {
-          // Share may not work on all platforms
-        }
-      }
-    } catch (e) {
-      console.error('Export failed', e);
+      const { downloadWorkspaceZip } = await import('@/lib/export/github');
+      const result = await downloadWorkspaceZip();
+      Alert.alert(
+        'Workspace exported',
+        result.skipped.length > 0
+          ? `${result.files} file(s) packaged. ${result.skipped.length} binary file(s) were skipped.`
+          : `${result.files} file(s) packaged.`,
+      );
+    } catch (error) {
+      Alert.alert(
+        'Export failed',
+        error instanceof Error ? error.message : 'Could not package the workspace.',
+      );
+    } finally {
+      setExporting(false);
     }
-    setExporting(false);
   };
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Export workspace as ZIP"
-      onPress={exportToZip}
+      onPress={() => void exportToZip()}
       disabled={exporting}
       style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >

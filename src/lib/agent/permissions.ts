@@ -1,6 +1,6 @@
 import type { NexusSettings } from '@/types';
 
-export type ToolPermission = 'read' | 'write' | 'command' | 'network' | 'none';
+export type ToolPermission = 'read' | 'write' | 'command' | 'network' | 'external' | 'none';
 
 export type PermissionDecision =
   | { action: 'allow' }
@@ -8,8 +8,9 @@ export type PermissionDecision =
   | { action: 'block'; reason: string };
 
 /**
- * Resolves the effective permission for a tool. Commands are never auto-run;
- * they always require a per-turn approval even when the approval gate is off.
+ * Resolves the effective permission for a tool. Commands and external-publish
+ * actions are never auto-run: they always require a per-turn approval even when
+ * the approval gate is off, because they cannot be undone from inside the app.
  */
 export function decidePermission(
   tool: { permission: ToolPermission },
@@ -41,6 +42,16 @@ export function decidePermission(
       return settings.parameters.approvalGate
         ? { action: 'approval', reason: 'Approval gate is enabled for network requests.' }
         : { action: 'allow' };
+    case 'external':
+      // Publishing outside the device needs network access and can never be
+      // rolled back by the app, so it always asks.
+      if (!permissions.network) {
+        return { action: 'block', reason: 'Network tool access is disabled in Permissions.' };
+      }
+      return {
+        action: 'approval',
+        reason: 'Publishing to an external service always requires approval.',
+      };
     default:
       return { action: 'allow' };
   }

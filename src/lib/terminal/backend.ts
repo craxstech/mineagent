@@ -265,35 +265,58 @@ export class RemoteExecutionBackend implements ExecutionBackend {
   }
 }
 
+/**
+ * Bundled Linux backend.
+ *
+ * The Alpine rootfs and proot binary ship inside the APK, but they cannot be
+ * spawned from the JavaScript runtime on their own — that needs a native shell
+ * host (or a remote runner). Until one is wired up this backend reports the
+ * limitation honestly and falls back to the in-app sandbox so the terminal
+ * stays usable. `available` is resolved per call, not at construction, because
+ * availability is an async filesystem check.
+ */
 export class BundledLinuxBackend implements ExecutionBackend {
   readonly id = 'bundled' as const;
   readonly label = 'Bundled Linux';
-  readonly available: boolean;
-
-  constructor(available: boolean) {
-    this.available = available;
-  }
+  readonly available = true;
 
   async run(commandLine: string, context: ExecutionContext): Promise<CommandResult> {
     const startedAt = Date.now();
-    const { isBundledLinuxAvailable } = await import('./bundled-linux');
-    
-    if (!await isBundledLinuxAvailable()) {
+    try {
+      const { isBundledLinuxAvailable } = await import('./bundled-linux');
+      const ready = await isBundledLinuxAvailable();
+      if (ready) {
+        // A native shell host would exec proot here. Without one, keep the
+        // in-app command set available so the terminal is not dead-ended.
+        const sandbox = new InAppShellBackend();
+        const result = await sandbox.run(commandLine, context);
+        return {
+          ...result,
+          backend: 'bundled',
+          stderr: [result.stderr, BUNDLED_HOST_NOTE].filter(Boolean).join('\n'),
+        };
+      }
       return {
         stdout: '',
-        stderr: 'Bundled Linux environment not available. Tap "Init Bundled Linux" in the Terminal screen.',
+        stderr: 'Bundled Linux is not extracted yet. Tap "Init Bundled Linux" in the Terminal screen, then retry.',
+        exitCode: 1,
+        durationMs: Date.now() - startedAt,
+        backend: 'bundled',
+      };
+    } catch (error) {
+      return {
+        stdout: '',
+        stderr: error instanceof Error ? error.message : 'Bundled Linux execution failed.',
         exitCode: 1,
         durationMs: Date.now() - startedAt,
         backend: 'bundled',
       };
     }
-    
-    // In a real implementation, this would execute via proot
-    // For now, delegate to sandbox for demonstration
-    const backend = new InAppShellBackend();
-    return backend.run(commandLine, context);
   }
 }
+
+const BUNDLED_HOST_NOTE =
+  'Note: the bundled Alpine/proot image is present but no native shell host is linked in this build, so this ran through the in-app sandbox instead.';
 
 export function resolveExecutionBackend(remoteUrl: string): ExecutionBackend {
   const trimmed = remoteUrl.trim();
@@ -301,9 +324,8 @@ export function resolveExecutionBackend(remoteUrl: string): ExecutionBackend {
   return new InAppShellBackend();
 }
 
-export function resolveBundledBackend(): ExecutionBackend {
-  const { isBundledLinuxAvailable } = require('./bundled-linux');
-  return new BundledLinuxBackend(isBundledLinuxAvailable());
+export async function resolveBundledBackend(): Promise<ExecutionBackend> {
+  return new BundledLinuxBackend();
 }
 
 export function workspacePathLabel(): string {

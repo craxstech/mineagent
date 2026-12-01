@@ -93,3 +93,14 @@ test('unknown and none permissions are allowed', () => {
   assert.deepEqual(decidePermission({ permission: 'none' }, settings()), { action: 'allow' });
   assert.deepEqual(decidePermission({ permission: 'other' }, settings()), { action: 'allow' });
 });
+
+test('external publishes always require approval, even with the gate off', () => {
+  assert.equal(
+    decidePermission({ permission: 'external' }, settings({ parameters: { approvalGate: false } })).action,
+    'approval',
+  );
+  assert.equal(
+    decidePermission({ permission: 'external' }, settings({ permissions: { network: false } })).action,
+    'block',
+  );
+});

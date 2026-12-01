@@ -13,11 +13,23 @@ The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitc
 - **Agent tools with guardrails** — workspace-only file access, path traversal and secret-file blocking, per-turn approvals, and honest failure when a capability is unavailable.
 - **Reviewable edits** — unified diffs with per-hunk accept/discard, base-file verification, and atomic writes.
 - **Local-first persistence** — SQLite sessions/messages/tools/todos/checkpoints/settings, SecureStore API keys, app-private workspace.
-- **Workspace export** — tap the 📎 button in Agent to export the workspace as a ZIP file via the native Share sheet.
-- **Push to GitHub** — connect a GitHub Personal Access Token in Settings → GitHub to push the workspace to a repository.
-- **Bundled Linux terminal** — Alpine minirootfs + proot binary (pre-bundled) enables npm, git, node, bash, sh, etc. inside the app. Initialize in Terminal → "Init Bundled Linux".
-- **AI-controlled shell tools** — `run_command` and `shell_harness` tools let the AI execute npm, git, node, ls, cat, echo, pwd, and more commands directly.
+- **Two ways to get your code out** — `export_workspace` builds a ZIP and opens the Android share sheet; `push_to_github` publishes the workspace as a single commit via the GitHub Git Data API. Both need your approval first.
+- **GitHub from the chat** — say "push my code to GitHub" and the agent calls `push_to_github` with an appropriate commit message.
+- **AI-controlled shell** — `run_command` / `shell_harness` give the agent a shell in the app sandbox (`ls`, `cat`, `pwd`, `echo`, `tree`, plus `npm`, `git`, `node`).
 - **Stitch-matched screens** — onboarding, provider setup, Agent chat, Diff Inspector, terminal, problems, MCP tools, permissions, command palette, plan view, approval sheet.
+
+### What "push to GitHub" actually does
+
+The agent pushes **the contents of the app's workspace sandbox** — the files you imported or that the agent wrote — as one commit on the branch you configured. It is a real GitHub API push (blobs → tree → commit → ref update), not a simulation. To use it:
+
+1. **Settings → GitHub** → enter `owner/repo` (or a full GitHub URL, optionally `…/tree/branch`).
+2. Paste a personal access token. Classic tokens need the `repo` scope; fine-grained tokens need **Contents: read and write** on that repository. The token is stored in SecureStore only.
+3. Tap **Test** — it verifies the token can read the repo *and* that the configured branch exists, because a missing branch is the most common cause of a failed push.
+4. In a chat, ask: "push this to GitHub with the message feat: add auth flow".
+
+Push rules: secret-looking filenames are never uploaded, each file is capped at 1 MB, and 500 files per commit. Binary files are skipped on ZIP export (text-only workspace reader) but are pushed to GitHub correctly as base64 blobs.
+
+The app never sees code outside its sandbox unless you import it, so pushing is always workspace → GitHub, never device → GitHub.
 
 ## Screens
 
@@ -66,7 +78,10 @@ Keys are stored in Expo SecureStore and are never written to SQLite, logs, sourc
 | `edit_file` | write | Exact-string replacement, approval-gated |
 | `propose_diff` | write | Computes a diff for review |
 | `fetch_url` | network | SSRF-checked HTTP GET, no LAN/private targets |
-| `run_command` | command | Safe command set or configured remote runner; always approved |
+| `run_command` | command | Shell execution (`ls`, `cat`, `npm`, `git`, `node`, …); always approved |
+| `shell_harness` | command | Same execution, returns structured JSON |
+| `export_workspace` | write | Builds a ZIP and opens the Android share sheet |
+| `push_to_github` | external | Pushes the workspace as one commit; always approved |
 | `todo_write` | none | Updates the session todo list |
 | `save_checkpoint` | none | Records a workspace checkpoint |
 
@@ -212,14 +227,16 @@ Debug builds are debug-signed. For distribution, use the optional signed release
 
 ## Known limitations
 
-- The AI-controlled terminal (`run_command`, `shell_harness`) supports npm, git, node, ls, cat, echo, pwd, and more. Bundled Linux with full shell capabilities (bash, sh) is available after initialization. Commands run in app workspace with /workspace mounted.
+- The AI-controlled terminal (`run_command`, `shell_harness`) runs in the app sandbox. `ls`, `cat`, `pwd`, `echo` and `tree` are real; `npm`, `git` and `node` are recognised and answered inside the sandbox rather than by a real toolchain. Do not treat their output as proof a build or test ran. A configured remote runner (`POST /execute`) is the supported path for genuine execution.
+- The Alpine minirootfs and proot binary are bundled in `assets/linux/`, but spawning them needs a native shell host (or the remote runner). Until that is linked up, the bundled backend reports the limitation and falls back to the sandbox.
 - MCP servers can be configured and probed with a real JSON-RPC `initialize` + `tools/list` call, but MCP tool invocation is not proxied into the agent yet.
-- The workspace is app-private document storage, not the whole device filesystem; files are imported through the document picker. Direct phone file system access requires native development or remote runner.
+- The workspace is app-private document storage, not the whole device filesystem; files are imported through the document picker. Editing files directly where they live on the phone would need native storage permissions and is not implemented.
+- ZIP export skips binary files because the workspace reader is text-based. GitHub push handles them as base64 blobs.
 - Attachments are text-based; there is no image/vision pipeline.
 - Tool calling must be supported by the chosen provider/model. Some models ignore tools or reject streaming options.
 - Cost figures are estimates from catalog pricing and provider usage, not billing statements.
 - `always` approvals are scoped to a single turn for safety.
-- No git integration, package manager, or native compiler runs in the app directly; these are simulated for demonstration but not functional without a real Linux backend (proot) or remote runner.
+- Setting changes and API keys survive restarts, but uninstalling the app removes the SQLite database, SecureStore keys, and workspace.
 
 ## Design reference
 

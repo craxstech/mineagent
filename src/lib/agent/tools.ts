@@ -478,6 +478,105 @@ export const AGENT_TOOLS: ToolSpec[] = [
     },
   },
   {
+    name: 'export_workspace',
+    description:
+      'Package the whole workspace as a ZIP and hand it to the Android share sheet so the user can save or send it. Returns the archive size, how many files were included, and any binary files that were skipped.',
+    permission: 'write',
+    parameters: {
+      type: 'object',
+      properties: {
+        confirm: {
+          type: 'boolean',
+          description: 'Must be true to build the archive.',
+        },
+      },
+      required: ['confirm'],
+      additionalProperties: false,
+    },
+    async execute(args) {
+      if (argBool(args, 'confirm') !== true) {
+        return { output: 'Set confirm: true to export the workspace.' };
+      }
+      try {
+        const { downloadWorkspaceZip } = await import('@/lib/export/github');
+        const result = await downloadWorkspaceZip();
+        const parts = [
+          `Workspace archive built (${result.files} file${result.files === 1 ? '' : 's'}, ${Math.round(result.size / 1024)}KB).`,
+          `Saved as ${result.uri}`,
+          result.skipped.length > 0
+            ? `Skipped ${result.skipped.length} binary file(s) because the workspace reader is text-only: ${result.skipped.slice(0, 5).join(', ')}${result.skipped.length > 5 ? ', …' : ''}`
+            : 'No files were skipped.',
+        ];
+        return { output: parts.join('\n') };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Export failed.';
+        return { output: `Export failed: ${message}` };
+      }
+    },
+  },
+  {
+    name: 'push_to_github',
+    description:
+      'Push the workspace to GitHub as a single commit on the configured branch. Requires a personal access token and a repository set in Settings → GitHub. Secret-looking files are never pushed. Use this when the user asks to publish, back up, or push their code.',
+    permission: 'external',
+    parameters: {
+      type: 'object',
+      properties: {
+        message: {
+          type: 'string',
+          description: 'Commit message. Defaults to a Rajma Chawal summary.',
+        },
+      },
+      additionalProperties: false,
+    },
+    async execute(args, context) {
+      const message = argString(args, 'message') || 'Update from Rajma Chawal AI assistant';
+      try {
+        const { pushToGitHub, getGitHubConfig, parseRepoUrl } = await import('@/lib/export/github');
+        const config = await getGitHubConfig();
+        // Report the missing set-up case as a normal tool result so the model
+        // can tell the user which field to fill in instead of failing the turn.
+        if (!config.pat) {
+          return {
+            output:
+              'GitHub is not configured: no personal access token is stored. Tell the user to open Settings → GitHub, paste a token with repo write scope, and save. Then retry push_to_github.',
+          };
+        }
+        if (!config.repo) {
+          return {
+            output:
+              'GitHub is not configured: no repository is stored. Tell the user to open Settings → GitHub and enter owner/repo. Then retry push_to_github.',
+          };
+        }
+        if (!parseRepoUrl(config.repo)) {
+          return {
+            output: `Stored repository "${config.repo}" is not a valid GitHub repository. Ask the user to fix Settings → GitHub (expected owner/repo).`,
+          };
+        }
+        const result = await pushToGitHub(message, {
+          onProgress: (progress) => {
+            const label =
+              progress.stage === 'blobs'
+                ? `uploading ${progress.done}/${progress.total}`
+                : progress.stage;
+            context.onProgress?.(`GitHub ${label}`);
+          },
+        });
+        if (result.success) {
+          return {
+            output: `${result.message}\nThe commit contains ${result.filesPushed} file(s).`,
+          };
+        }
+        return {
+          output: `Push did not complete: ${result.message}\nNothing was changed on the branch.`,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'GitHub push failed.';
+        return { output: `Push failed: ${message}` };
+      }
+    },
+  },
+  {
     name: 'save_checkpoint',
     description: 'Save a checkpoint describing the current workspace and session state.',
     permission: 'none',

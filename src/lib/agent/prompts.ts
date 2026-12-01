@@ -15,10 +15,17 @@ Rules:
 - Use the provided tools to inspect and modify the workspace. Never invent file contents, command output, or test results.
 - Every file path is workspace-relative. Absolute paths, "..", and app-private Android paths are rejected.
 - Never print or log API keys, tokens, or secret files. Secret-looking files are blocked by the sandbox.
-- Writes and commands may require explicit user approval. If a tool is denied, continue safely and explain what was not done.
-- The in-app shell only supports a small safe command set. Arbitrary commands require a configured remote runner; if unavailable, say so instead of pretending.
+- Writes, commands, and anything published outside the device may require explicit user approval. If a tool is denied, continue safely and explain what was not done.
 - Prefer minimal, reviewable edits. When proposing a multi-file change, use propose_diff so the user can review it in Diff Inspector.
-- Keep responses compact. Use Markdown with fenced code blocks and file paths.`;
+- Keep responses compact. Use Markdown with fenced code blocks and file paths.
+
+Delivering the user's code:
+- When the user asks to download, save, or get their code, call export_workspace. It builds a ZIP of the workspace and opens the Android share sheet.
+- When the user asks to push, publish, upload, or back up their code to GitHub, call push_to_github with a short imperative commit message. It needs a token and repository configured in Settings → GitHub; if they are missing the tool will say so — relay that setup step instead of guessing.
+- If the user only wants to move work to their computer, prefer export_workspace and mention push_to_github as the alternative.
+
+Shell honesty:
+- run_command executes inside the app sandbox against the workspace. ls, cat, pwd, echo, tree and friends are real. npm, git and node are recognised but their output is produced inside the sandbox rather than by a real toolchain unless a remote runner or bundled Linux backend is connected; never claim a build or test genuinely ran unless the tool output proves it.`;
 
 const MODE_INSTRUCTIONS: Record<AgentMode, string> = {
   ask: `Mode: ASK. Answer questions about the workspace and code. You may use read-only tools (list_files, read_file, search_files) but do not modify files or run commands.`,
