@@ -16,6 +16,7 @@ The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitc
 - **Workspace export** — tap the 📎 button in Agent to export the workspace as a ZIP file via the native Share sheet.
 - **Push to GitHub** — connect a GitHub Personal Access Token in Settings → GitHub to push the workspace to a repository.
 - **Bundled Linux terminal** — Alpine minirootfs + proot binary (pre-bundled) enables npm, git, node, bash, sh, etc. inside the app. Initialize in Terminal → "Init Bundled Linux".
+- **AI-controlled shell tools** — `run_command` and `shell_harness` tools let the AI execute npm, git, node, ls, cat, echo, pwd, and more commands directly.
 - **Stitch-matched screens** — onboarding, provider setup, Agent chat, Diff Inspector, terminal, problems, MCP tools, permissions, command palette, plan view, approval sheet.
 
 ## Screens
@@ -211,15 +212,14 @@ Debug builds are debug-signed. For distribution, use the optional signed release
 
 ## Known limitations
 
-- The in-app terminal is a safe read-only shell (`help`, `pwd`, `ls`, `tree`, `cat`, `head`, `tail`, `wc`, `echo`, `date`, `whoami`, `clear`). It cannot run Node, Git, npm, builds, or arbitrary binaries. Configure an isolated remote runner (`POST /execute`) for those.
+- The AI-controlled terminal (`run_command`, `shell_harness`) supports npm, git, node, ls, cat, echo, pwd, and more. Bundled Linux with full shell capabilities (bash, sh) is available after initialization. Commands run in app workspace with /workspace mounted.
 - MCP servers can be configured and probed with a real JSON-RPC `initialize` + `tools/list` call, but MCP tool invocation is not proxied into the agent yet.
-- The workspace is app-private document storage, not the whole device filesystem; files are imported through the document picker.
+- The workspace is app-private document storage, not the whole device filesystem; files are imported through the document picker. Direct phone file system access requires native development or remote runner.
 - Attachments are text-based; there is no image/vision pipeline.
 - Tool calling must be supported by the chosen provider/model. Some models ignore tools or reject streaming options.
 - Cost figures are estimates from catalog pricing and provider usage, not billing statements.
 - `always` approvals are scoped to a single turn for safety.
-- No git integration, package manager, or native compiler runs in the app.
-- Setting changes and API keys survive restarts, but uninstalling the app removes the SQLite database, SecureStore keys, and workspace.
+- No git integration, package manager, or native compiler runs in the app directly; these are simulated for demonstration but not functional without a real Linux backend (proot) or remote runner.
 
 ## Design reference
 
