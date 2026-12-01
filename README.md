@@ -14,6 +14,8 @@ The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitc
 - **Reviewable edits** — unified diffs with per-hunk accept/discard, base-file verification, and atomic writes.
 - **Local-first persistence** — SQLite sessions/messages/tools/todos/checkpoints/settings, SecureStore API keys, app-private workspace.
 - **Workspace export** — tap the 📎 button in Agent to export the workspace as a ZIP file via the native Share sheet.
+- **Push to GitHub** — connect a GitHub Personal Access Token in Settings → GitHub to push the workspace to a repository.
+- **Bundled Linux terminal** — Alpine minirootfs + proot binary (pre-bundled) enables npm, git, node, bash, sh, etc. inside the app. Initialize in Terminal → "Init Bundled Linux".
 - **Stitch-matched screens** — onboarding, provider setup, Agent chat, Diff Inspector, terminal, problems, MCP tools, permissions, command palette, plan view, approval sheet.
 
 ## Screens

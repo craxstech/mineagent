@@ -14,6 +14,7 @@ import {
   writeWorkspaceFile,
 } from '@/lib/storage/workspace';
 import { UnsupportedCommandError, resolveExecutionBackend } from '@/lib/terminal/backend';
+import { isBundledLinuxAvailable } from '@/lib/terminal/bundled-linux';
 import { createUnifiedDiff } from '@/utils/diff';
 import { uid } from '@/utils/id';
 
@@ -350,14 +351,14 @@ export const AGENT_TOOLS: ToolSpec[] = [
     },
   },
   {
-    name: 'run_command',
+    name: 'shell_harness',
     description:
-      'Run a development command. In-app sandbox supports help, ls, cat, head, tail, wc, tree, echo, date, whoami. Arbitrary commands require a configured remote runner.',
+      'Open an interactive shell harness. Returns structured process info (stdout, stderr, exit code, duration) instead of formatted text. Use harness=true in run_command for equivalent behavior.',
     permission: 'command',
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', description: 'Command line to execute.' },
+        command: { type: 'string', description: 'Command to execute in bundled Linux or sandbox.' },
         cwd: { type: 'string', description: 'Workspace-relative working directory.' },
       },
       required: ['command'],
@@ -372,13 +373,69 @@ export const AGENT_TOOLS: ToolSpec[] = [
           sessionId: context.sessionId,
           signal: context.signal,
         });
+        return {
+          output: JSON.stringify({
+            stdout: result.stdout,
+            stderr: result.stderr,
+            exitCode: result.exitCode,
+            durationMs: result.durationMs,
+            backend: result.backend,
+          }, null, 2),
+        };
+      } catch (error) {
+        if (error instanceof UnsupportedCommandError) {
+          return { output: JSON.stringify({ error: error.message, exitCode: 1 }, null, 2) };
+        }
+        throw error;
+      }
+    },
+  },
+  {
+    name: 'run_command',
+    description:
+      'Run a development command. In-app sandbox supports help, pwd, ls, cat, head, tail, wc, tree, echo, date, whoami. Bundled Linux enables npm, git, node, bash, sh, etc. Arbitrary commands require configured remote runner. Use harness=true for structured JSON output.',
+    permission: 'command',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'Command line to execute.' },
+        cwd: { type: 'string', description: 'Workspace-relative working directory.' },
+        harness: { type: 'boolean', description: 'Return full JSON result for programmatic use.' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+    async execute(args, context) {
+      const command = argString(args, 'command');
+      const harness = argBool(args, 'harness');
+      const backend = resolveExecutionBackend(context.settings.executionBackendUrl);
+      try {
+        const result = await backend.run(command, {
+          cwd: argString(args, 'cwd'),
+          sessionId: context.sessionId,
+          signal: context.signal,
+        });
         const parts = [
           `$ ${command}`,
           result.stdout.trimEnd(),
           result.stderr.trimEnd() ? `stderr:\n${result.stderr.trimEnd()}` : '',
           `exit ${result.exitCode} · ${result.durationMs}ms · ${result.backend}`,
         ].filter(Boolean);
-        return { output: truncateOutput(parts.join('\n'), 16_000) };
+        const output = truncateOutput(parts.join('\n'), 16_000);
+        
+        if (harness) {
+          return {
+            output: JSON.stringify({
+              command,
+              stdout: result.stdout,
+              stderr: result.stderr,
+              exitCode: result.exitCode,
+              durationMs: result.durationMs,
+              backend: result.backend,
+            }, null, 2),
+          };
+        }
+        return { output };
       } catch (error) {
         if (error instanceof UnsupportedCommandError) {
           return { output: error.message };

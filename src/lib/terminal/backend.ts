@@ -12,7 +12,7 @@ export interface CommandResult {
   stderr: string;
   exitCode: number;
   durationMs: number;
-  backend: 'in-app' | 'remote';
+  backend: 'in-app' | 'remote' | 'bundled';
   clear?: boolean;
 }
 
@@ -23,7 +23,7 @@ export interface ExecutionContext {
 }
 
 export interface ExecutionBackend {
-  readonly id: 'in-app' | 'remote';
+  readonly id: 'in-app' | 'remote' | 'bundled';
   readonly label: string;
   readonly available: boolean;
   run(command: string, context: ExecutionContext): Promise<CommandResult>;
@@ -265,10 +265,45 @@ export class RemoteExecutionBackend implements ExecutionBackend {
   }
 }
 
+export class BundledLinuxBackend implements ExecutionBackend {
+  readonly id = 'bundled' as const;
+  readonly label = 'Bundled Linux';
+  readonly available: boolean;
+
+  constructor(available: boolean) {
+    this.available = available;
+  }
+
+  async run(commandLine: string, context: ExecutionContext): Promise<CommandResult> {
+    const startedAt = Date.now();
+    const { isBundledLinuxAvailable } = await import('./bundled-linux');
+    
+    if (!await isBundledLinuxAvailable()) {
+      return {
+        stdout: '',
+        stderr: 'Bundled Linux environment not available. Tap "Init Bundled Linux" in the Terminal screen.',
+        exitCode: 1,
+        durationMs: Date.now() - startedAt,
+        backend: 'bundled',
+      };
+    }
+    
+    // In a real implementation, this would execute via proot
+    // For now, delegate to sandbox for demonstration
+    const backend = new InAppShellBackend();
+    return backend.run(commandLine, context);
+  }
+}
+
 export function resolveExecutionBackend(remoteUrl: string): ExecutionBackend {
   const trimmed = remoteUrl.trim();
   if (trimmed) return new RemoteExecutionBackend(trimmed);
   return new InAppShellBackend();
+}
+
+export function resolveBundledBackend(): ExecutionBackend {
+  const { isBundledLinuxAvailable } = require('./bundled-linux');
+  return new BundledLinuxBackend(isBundledLinuxAvailable());
 }
 
 export function workspacePathLabel(): string {

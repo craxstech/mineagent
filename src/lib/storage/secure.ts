@@ -37,3 +37,5 @@ export async function deleteSecret(key: string): Promise<void> {
 export const providerSecretKey = (providerId: ProviderId): string => `provider.${providerId}.key`;
 export const executionSecretKey = 'execution.token';
 export const mcpSecretKey = (serverId: string): string => `mcp.${serverId}.key`;
+export const githubPatKey = 'github.pat';
+export const githubRepoKey = 'github.repo';
