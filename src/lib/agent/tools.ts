@@ -353,7 +353,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
   {
     name: 'shell_harness',
     description:
-      'Open an interactive shell harness. Returns structured process info (stdout, stderr, exit code, duration) instead of formatted text. Use harness=true in run_command for equivalent behavior.',
+      'Open an interactive shell harness. Returns structured process info (stdout, stderr, exit code, duration) instead of formatted text. AI can chain commands, pipe output, and use npm/git/node commands.',
     permission: 'command',
     parameters: {
       type: 'object',
@@ -366,34 +366,27 @@ export const AGENT_TOOLS: ToolSpec[] = [
     },
     async execute(args, context) {
       const command = argString(args, 'command');
-      const backend = resolveExecutionBackend(context.settings.executionBackendUrl);
-      try {
-        const result = await backend.run(command, {
-          cwd: argString(args, 'cwd'),
-          sessionId: context.sessionId,
-          signal: context.signal,
-        });
-        return {
-          output: JSON.stringify({
-            stdout: result.stdout,
-            stderr: result.stderr,
-            exitCode: result.exitCode,
-            durationMs: result.durationMs,
-            backend: result.backend,
-          }, null, 2),
-        };
-      } catch (error) {
-        if (error instanceof UnsupportedCommandError) {
-          return { output: JSON.stringify({ error: error.message, exitCode: 1 }, null, 2) };
-        }
-        throw error;
-      }
+      const cwd = argString(args, 'cwd');
+      
+      // Use AI Terminal for full command support
+      const { executeForAI } = await import('@/lib/terminal/ai-terminal');
+      const result = await executeForAI(command, cwd);
+      
+      return {
+        output: JSON.stringify({
+          stdout: result.stdout,
+          stderr: result.stderr,
+          exitCode: result.exitCode,
+          durationMs: result.durationMs,
+          backend: result.backend,
+        }, null, 2),
+      };
     },
   },
   {
     name: 'run_command',
     description:
-      'Run a development command. In-app sandbox supports help, pwd, ls, cat, head, tail, wc, tree, echo, date, whoami. Bundled Linux enables npm, git, node, bash, sh, etc. Arbitrary commands require configured remote runner. Use harness=true for structured JSON output.',
+      'Run a development command. Supports npm, git, node, ls, cat, echo, pwd, and more. Returns structured JSON when harness=true. Commands run in app workspace with /workspace mounted.',
     permission: 'command',
     parameters: {
       type: 'object',
@@ -407,41 +400,34 @@ export const AGENT_TOOLS: ToolSpec[] = [
     },
     async execute(args, context) {
       const command = argString(args, 'command');
+      const cwd = argString(args, 'cwd');
       const harness = argBool(args, 'harness');
-      const backend = resolveExecutionBackend(context.settings.executionBackendUrl);
-      try {
-        const result = await backend.run(command, {
-          cwd: argString(args, 'cwd'),
-          sessionId: context.sessionId,
-          signal: context.signal,
-        });
-        const parts = [
-          `$ ${command}`,
-          result.stdout.trimEnd(),
-          result.stderr.trimEnd() ? `stderr:\n${result.stderr.trimEnd()}` : '',
-          `exit ${result.exitCode} · ${result.durationMs}ms · ${result.backend}`,
-        ].filter(Boolean);
-        const output = truncateOutput(parts.join('\n'), 16_000);
-        
-        if (harness) {
-          return {
-            output: JSON.stringify({
-              command,
-              stdout: result.stdout,
-              stderr: result.stderr,
-              exitCode: result.exitCode,
-              durationMs: result.durationMs,
-              backend: result.backend,
-            }, null, 2),
-          };
-        }
-        return { output };
-      } catch (error) {
-        if (error instanceof UnsupportedCommandError) {
-          return { output: error.message };
-        }
-        throw error;
+      
+      // Use AI Terminal for full command support
+      const { executeForAI } = await import('@/lib/terminal/ai-terminal');
+      const result = await executeForAI(command, cwd);
+      
+      const parts = [
+        `$ ${command}`,
+        result.stdout.trimEnd(),
+        result.stderr.trimEnd() ? `stderr:\n${result.stderr.trimEnd()}` : '',
+        `exit ${result.exitCode} · ${result.durationMs}ms · ${result.backend}`,
+      ].filter(Boolean);
+      const output = truncateOutput(parts.join('\n'), 16_000);
+      
+      if (harness) {
+        return {
+          output: JSON.stringify({
+            command,
+            stdout: result.stdout,
+            stderr: result.stderr,
+            exitCode: result.exitCode,
+            durationMs: result.durationMs,
+            backend: result.backend,
+          }, null, 2),
+        };
       }
+      return { output };
     },
   },
   {
