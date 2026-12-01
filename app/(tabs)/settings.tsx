@@ -1,0 +1,432 @@
+import React, { useState } from 'react';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import {
+  CheckCircle2,
+  ChevronRight,
+  Gauge,
+  KeyRound,
+  Moon,
+  Plug,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  XCircle,
+} from 'lucide-react-native';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useChatStore } from '@/stores/chatStore';
+import { testConnection } from '@/lib/provider/client';
+import { PROVIDER_BY_ID } from '@/constants/providers';
+import { useTheme } from '@/hooks/useTheme';
+import { fonts, radius, spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui/Screen';
+import { RajmaLogo } from '@/components/ui/RajmaLogo';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
+import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Segmented';
+import { ToggleRow } from '@/components/ui/ToggleRow';
+import { Input } from '@/components/ui/Input';
+import { StatusDot } from '@/components/ui/StatusDot';
+import { ProviderGlyph } from '@/components/setup/ProviderGlyph';
+import { formatRelativeTime } from '@/utils/format';
+
+export default function SettingsScreen(): React.ReactElement {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const settings = useSettingsStore((state) => state.settings);
+  const providers = useSettingsStore((state) => state.providers);
+  const providerStatus = useSettingsStore((state) => state.providerStatus);
+  const setTheme = useSettingsStore((state) => state.setTheme);
+  const updateParameters = useSettingsStore((state) => state.updateParameters);
+  const updatePermissions = useSettingsStore((state) => state.updatePermissions);
+  const updateSettings = useSettingsStore((state) => state.updateSettings);
+  const setProviderStatus = useSettingsStore((state) => state.setProviderStatus);
+  const saveExecutionToken = useSettingsStore((state) => state.saveExecutionToken);
+  const resetAll = useSettingsStore((state) => state.resetAll);
+  const resetChatState = useChatStore((state) => state.resetChatState);
+  const sessions = useChatStore((state) => state.sessions);
+
+  const provider = PROVIDER_BY_ID[settings.providerId];
+  const config = providers[settings.providerId];
+  const status = providerStatus[settings.providerId];
+  const [testing, setTesting] = useState(false);
+  const [backendUrl, setBackendUrl] = useState(settings.executionBackendUrl);
+  const [backendToken, setBackendToken] = useState('');
+  const [savingBackend, setSavingBackend] = useState(false);
+
+  const runTest = async (): Promise<void> => {
+    setTesting(true);
+    const result = await testConnection(config);
+    setProviderStatus(settings.providerId, {
+      ok: result.ok,
+      checkedAt: Date.now(),
+      latencyMs: result.latencyMs,
+      modelCount: result.modelCount,
+      message: result.message,
+    });
+    setTesting(false);
+  };
+
+  const saveBackend = async (): Promise<void> => {
+    if (backendUrl.trim() && !/^https?:\/\//i.test(backendUrl.trim())) {
+      Alert.alert('Invalid runner URL', 'Use an http(s) URL for the isolated execution runner.');
+      return;
+    }
+    setSavingBackend(true);
+    updateSettings({ executionBackendUrl: backendUrl.trim() });
+    if (backendToken.trim()) await saveExecutionToken(backendToken.trim());
+    setBackendToken('');
+    setSavingBackend(false);
+    Alert.alert(
+      'Execution settings saved',
+      backendUrl.trim()
+        ? 'Agent commands will be sent to your remote runner. Make sure it is isolated from your host filesystem.'
+        : 'No remote runner configured. The in-app sandbox shell supports a limited safe command set.',
+    );
+  };
+
+  const confirmReset = (): void => {
+    Alert.alert(
+      'Erase all app data?',
+      'This deletes every session, message, tool log, todo, checkpoint, setting, stored API key and the imported workspace. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Erase everything',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              await resetAll();
+              resetChatState();
+              router.replace('/onboarding');
+            })();
+          },
+        },
+      ],
+    );
+  };
+
+  const permissionCount = Object.values(settings.permissions).filter(Boolean).length;
+
+  return (
+    <Screen scroll edges={['top']}>
+      <View style={styles.header}>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.title, { color: colors.onSurface }]}>Settings</Text>
+          <Text style={[styles.subtitle, { color: colors.onMuted }]}>
+            Local-first configuration · API keys encrypted
+          </Text>
+        </View>
+        <RajmaLogo size={38} />
+      </View>
+
+      <Card style={styles.profileCard} elevated>
+        <View style={styles.profileRow}>
+          <RajmaLogo size={48} />
+          <View style={styles.profileText}>
+            <Text style={[styles.profileName, { color: colors.onSurface }]}>Rajma Chawal</Text>
+            <Text style={[styles.profileMeta, { color: colors.onMuted }]}>
+              NEXUS agent · v1.0.0 · Android
+            </Text>
+          </View>
+          <Chip label="LOCAL-FIRST" tone="cyan" />
+        </View>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>PROVIDER & MODEL</Text>
+      <Card style={styles.providerCard}>
+        <View style={styles.providerRow}>
+          <ProviderGlyph id={settings.providerId} boxSize={40} size={19} />
+          <View style={styles.providerText}>
+            <Text style={[styles.providerName, { color: colors.onSurface }]}>{provider.name}</Text>
+            <Text numberOfLines={1} style={[styles.providerModel, { color: colors.onMuted }]}>
+              {settings.modelId || 'No model selected'}
+            </Text>
+          </View>
+          <StatusDot
+            tone={status ? (status.ok ? 'success' : 'danger') : config.apiKey ? 'accent' : 'muted'}
+            label={status ? (status.ok ? 'ONLINE' : 'FAILED') : config.apiKey ? 'KEY SET' : 'SETUP'}
+          />
+        </View>
+        <Text selectable numberOfLines={1} style={[styles.endpoint, { color: colors.outline }]}>
+          {config.baseUrl}
+        </Text>
+        {status ? (
+          <View style={styles.statusRow}>
+            {status.ok ? (
+              <CheckCircle2 color={colors.tertiary} size={13} />
+            ) : (
+              <XCircle color={colors.destructive} size={13} />
+            )}
+            <Text style={[styles.statusText, { color: status.ok ? colors.tertiary : colors.destructive }]}>
+              {status.message} · {formatRelativeTime(status.checkedAt)}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.inlineActions}>
+          <Button
+            label="Manage provider"
+            onPress={() => router.push('/setup/provider')}
+            variant="secondary"
+            size="sm"
+            style={styles.flexButton}
+            icon={<SlidersHorizontal color={colors.onSurface} size={14} />}
+          />
+          <Button
+            label="Test"
+            onPress={() => void runTest()}
+            loading={testing}
+            variant="outline"
+            size="sm"
+            style={styles.testButton}
+            icon={<RefreshCw color={colors.primary} size={13} />}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/setup/models')}
+          style={styles.linkRow}
+        >
+          <Gauge color={colors.onMuted} size={14} />
+          <Text style={[styles.linkText, { color: colors.onMuted }]}>Change active model</Text>
+          <ChevronRight color={colors.outline} size={14} />
+        </Pressable>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>APPEARANCE</Text>
+      <Card>
+        <View style={styles.appearanceRow}>
+          {settings.theme === 'dark' ? (
+            <Moon color={colors.primary} size={16} />
+          ) : (
+            <Sun color={colors.warning} size={16} />
+          )}
+          <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Theme</Text>
+          <Segmented
+            compact
+            options={[
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+            ]}
+            value={settings.theme}
+            onChange={setTheme}
+          />
+        </View>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>AGENT SAFETY</Text>
+      <Card style={styles.stack}>
+        <ToggleRow
+          label="Approval gate"
+          description="Pause before file writes, shell commands and network tools."
+          value={settings.parameters.approvalGate}
+          onValueChange={(value) => updateParameters({ approvalGate: value })}
+        />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <ToggleRow
+          label="Auto-approve workspace reads"
+          description="Read-only listing, reading and search run without prompts."
+          value={settings.permissions.autoApproveReads}
+          onValueChange={(value) => updatePermissions({ autoApproveReads: value })}
+        />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/tools/permissions')}
+          style={styles.linkRow}
+        >
+          <ShieldCheck color={colors.tertiary} size={14} />
+          <Text style={[styles.linkText, { color: colors.onMuted }]}>
+            Permissions · {permissionCount}/5 enabled
+          </Text>
+          <ChevronRight color={colors.outline} size={14} />
+        </Pressable>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>EXECUTION</Text>
+      <Card style={styles.stack}>
+        <View style={styles.inlineTitle}>
+          <Server color={colors.secondary} size={15} />
+          <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Remote isolated runner</Text>
+        </View>
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          The in-app shell only runs a safe read-only command set. Configure an isolated runner to
+          execute arbitrary commands such as npm, git or tests. The runner must expose
+          <Text style={{ fontFamily: fonts.mono }}> POST /execute</Text> returning
+          <Text style={{ fontFamily: fonts.mono }}> stdout, stderr, exitCode</Text>.
+        </Text>
+        <Input
+          label="Runner URL"
+          value={backendUrl}
+          onChangeText={setBackendUrl}
+          placeholder="https://runner.example.com"
+          keyboardType="url"
+          hint="Leave empty to use the in-app sandbox."
+        />
+        <Input
+          label="Runner token"
+          value={backendToken}
+          onChangeText={setBackendToken}
+          placeholder={settings.executionBackendToken ? 'Saved token · enter to replace' : 'Optional bearer token'}
+          secureTextEntry
+          hint="Stored in SecureStore, never persisted in settings or logs."
+          right={<KeyRound color={colors.outline} size={14} />}
+        />
+        <Button
+          label="Save execution settings"
+          onPress={() => void saveBackend()}
+          loading={savingBackend}
+          variant="secondary"
+          size="sm"
+          fullWidth
+        />
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>INTEGRATIONS</Text>
+      <Card style={styles.stack}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/tools/mcp')}
+          style={styles.navRow}
+        >
+          <Plug color={colors.primary} size={15} />
+          <View style={styles.navText}>
+            <Text style={[styles.navTitle, { color: colors.onSurface }]}>MCP tools</Text>
+            <Text style={[styles.navMeta, { color: colors.onMuted }]}>
+              {settings.mcpServers.length} configured servers
+            </Text>
+          </View>
+          <ChevronRight color={colors.outline} size={15} />
+        </Pressable>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(tabs)/skills')}
+          style={styles.navRow}
+        >
+          <ShieldCheck color={colors.tertiary} size={15} />
+          <View style={styles.navText}>
+            <Text style={[styles.navTitle, { color: colors.onSurface }]}>Skills</Text>
+            <Text style={[styles.navMeta, { color: colors.onMuted }]}>
+              {settings.enabledSkills.length} enabled prompt modules
+            </Text>
+          </View>
+          <ChevronRight color={colors.outline} size={15} />
+        </Pressable>
+      </Card>
+
+      <Text style={[styles.sectionLabel, { color: colors.outline }]}>DATA & LIMITATIONS</Text>
+      <Card style={styles.stack}>
+        <View style={styles.dataRow}>
+          <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Local sessions</Text>
+          <Text style={[styles.dataValue, { color: colors.onMuted }]}>{sessions.length}</Text>
+        </View>
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          Sessions, messages, tool logs, todos and checkpoints live in an on-device SQLite database.
+          API keys and runner tokens use SecureStore. There is no cloud sync in this build.
+        </Text>
+        <Button
+          label="Erase all app data"
+          onPress={confirmReset}
+          variant="danger"
+          size="sm"
+          fullWidth
+          icon={<Trash2 color={colors.destructive} size={14} />}
+        />
+      </Card>
+
+      <View style={styles.about}>
+        <Text style={[styles.aboutTitle, { color: colors.onMuted }]}>Honest limitations</Text>
+        <Text style={[styles.aboutText, { color: colors.outline }]}>
+          • The app cannot run arbitrary native commands on Android without a remote runner.{'\n'}
+          • MCP servers can be configured, but this build does not yet proxy MCP tool calls.{'\n'}
+          • Model catalogs, prices and capabilities are provider-dependent and may change.{'\n'}
+          • Agent output can be wrong; review every diff before applying.
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() =>
+            void Linking.openURL('https://github.com/rajmachawal/nexus-android').catch(() => undefined)
+          }
+        >
+          <Text style={[styles.aboutLink, { color: colors.primary }]}>Project documentation →</Text>
+        </Pressable>
+        <Text style={[styles.version, { color: colors.outline }]}>
+          Rajma Chawal · NEXUS 1.0.0 · Expo SDK 58 · React Native 0.88
+        </Text>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  titleBlock: { flex: 1, gap: 2 },
+  title: { fontFamily: fonts.bold, fontSize: 25, letterSpacing: -0.4 },
+  subtitle: { fontFamily: fonts.regular, fontSize: 11 },
+  profileCard: { marginBottom: spacing.lg },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  profileText: { flex: 1, gap: 2 },
+  profileName: { fontFamily: fonts.semibold, fontSize: 17 },
+  profileMeta: { fontFamily: fonts.mono, fontSize: 9.5 },
+  sectionLabel: {
+    fontFamily: fonts.monoSemibold,
+    fontSize: 9,
+    letterSpacing: 1.1,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  providerCard: { gap: 9, marginBottom: spacing.md },
+  providerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  providerText: { flex: 1, gap: 2 },
+  providerName: { fontFamily: fonts.semibold, fontSize: 14 },
+  providerModel: { fontFamily: fonts.mono, fontSize: 10 },
+  endpoint: { fontFamily: fonts.mono, fontSize: 9.5 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statusText: { fontFamily: fonts.mono, fontSize: 9, flex: 1 },
+  inlineActions: { flexDirection: 'row', gap: 8 },
+  flexButton: { flex: 1 },
+  testButton: { minWidth: 92 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    minHeight: 36,
+  },
+  linkText: { fontFamily: fonts.medium, fontSize: 11.5, flex: 1 },
+  appearanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowLabel: { fontFamily: fonts.medium, fontSize: 13 },
+  stack: { gap: 10, marginBottom: spacing.md },
+  divider: { height: 1 },
+  inlineTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  hint: { fontFamily: fonts.regular, fontSize: 10.5, lineHeight: 16 },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 40 },
+  navText: { flex: 1, gap: 2 },
+  navTitle: { fontFamily: fonts.medium, fontSize: 12.5 },
+  navMeta: { fontFamily: fonts.regular, fontSize: 10 },
+  dataRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dataValue: { fontFamily: fonts.monoSemibold, fontSize: 12 },
+  about: { paddingVertical: spacing.lg, paddingBottom: spacing.xxl, gap: 8 },
+  aboutTitle: { fontFamily: fonts.semibold, fontSize: 12 },
+  aboutText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 16 },
+  aboutLink: { fontFamily: fonts.medium, fontSize: 11 },
+  version: { fontFamily: fonts.mono, fontSize: 8.5, marginTop: 4 },
+});

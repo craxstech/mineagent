@@ -1,0 +1,36 @@
+# Dependencies and generated build output
+node_modules/
+.expo/
+dist/
+dist-bundle/
+android/
+ios/
+*.apk
+*.aab
+APK/
+
+# Local secrets and tool configuration
+.env
+.env.*
+!.env.example
+opencode.json
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+
+# Design export metadata (the PNG/HTML references are kept)
+stitch-reference/*.envelope.json
+
+# Logs, caches and editor files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+coverage/
+.gradle/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
