@@ -8,11 +8,12 @@ The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitc
 
 ## Highlights
 
-- **Five-tab shell** — Agent, Sessions, Workspace, Skills, Settings, with a custom bottom tab bar.
+- **Five-tab shell** — Agent, Sessions, Workspace, Skills, Settings, with a **side navigation rail** (slides over content on small screens, persistent on tablets).
 - **Real provider integration** — streaming SSE chat completions, `/models` discovery, tool calling, cancellation, retries, rate-limit handling, usage and cost estimation.
 - **Agent tools with guardrails** — workspace-only file access, path traversal and secret-file blocking, per-turn approvals, and honest failure when a capability is unavailable.
 - **Reviewable edits** — unified diffs with per-hunk accept/discard, base-file verification, and atomic writes.
 - **Local-first persistence** — SQLite sessions/messages/tools/todos/checkpoints/settings, SecureStore API keys, app-private workspace.
+- **Workspace export** — tap the 📎 button in Agent to export the workspace as a ZIP file via the native Share sheet.
 - **Stitch-matched screens** — onboarding, provider setup, Agent chat, Diff Inspector, terminal, problems, MCP tools, permissions, command palette, plan view, approval sheet.
 
 ## Screens
@@ -86,7 +87,11 @@ app/                      Expo Router routes only
   approval.tsx            Tool approval sheet
   plan.tsx                Plan view
 src/
-  components/             UI, chat, setup, tab bar
+  components/
+    ui/                   Buttons, Cards, Composer, etc.
+    common/               Sidebar navigation, TabBar (legacy)
+    chat/                 Message bubbles, Markdown, Composer
+    setup/                Provider setup screens
   constants/              Theme, providers, skills, tools
   hooks/                  Theme, workspace, keyboard
   lib/agent/              Engine, tools, prompts, permissions
@@ -189,6 +194,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
 4. Open the app and complete onboarding.
 5. Select NVIDIA NIM or another provider, paste the API key, test the connection, fetch models, and choose a model.
 6. Import project files from the Workspace tab. The agent only sees that app-private workspace.
+7. Tap the 📎 attachment button in the Composer to attach files to prompts, or use the Export button to share the workspace as a ZIP file via the native Share sheet.
 
 Debug builds are debug-signed. For distribution, use the optional signed release APK or sign your own build.
 
