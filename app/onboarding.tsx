@@ -1,72 +1,52 @@
-import React, { useRef, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ArrowRight,
-  Download,
   FolderTree,
   GitCompare,
   ShieldCheck,
   Sparkles,
-  type LucideIcon,
+  Zap,
 } from 'lucide-react-native';
 import { Screen } from '@/components/ui/Screen';
 import { RajmaLogo } from '@/components/ui/RajmaLogo';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
-import { IntroScene } from '@/components/onboarding/IntroScene';
 import { useTheme } from '@/hooks/useTheme';
 import { fonts, radius, spacing } from '@/constants/theme';
 
-interface TourPage {
-  icon: LucideIcon;
-  title: string;
-  body: string;
-  hint: string;
-}
-
-const TOUR: TourPage[] = [
+const FEATURES = [
   {
-    icon: Sparkles,
-    title: 'Plan with visible steps',
-    body: 'Agent mode writes a live plan, keeps exactly one step running, and shows progress above the chat. Effort controls how many tool rounds it may use.',
-    hint: 'ASK · AGENT · PLAN',
+    icon: ShieldCheck,
+    title: 'Approval-gated writes',
+    body: 'Every file write and command waits for your tap. Reads stay inside the workspace sandbox.',
+    color: 'tertiary' as const,
   },
   {
     icon: FolderTree,
-    title: 'Your workspace, by session',
-    body: 'Files created or edited by a session are grouped under that session. Shared imports stay in All files, and secret-looking files are always hidden.',
-    hint: 'SESSION-SEGREGATED',
+    title: 'Real workspace tools',
+    body: 'List, read, search, edit and diff actual imported files — not simulated agent output.',
+    color: 'secondary' as const,
   },
   {
-    icon: ShieldCheck,
-    title: 'Review before it lands',
-    body: 'Writes, shell commands and GitHub pushes ask first. Proposed changes open in Diff Inspector with accept and discard controls before anything is applied.',
-    hint: 'APPROVAL GATED',
+    icon: Zap,
+    title: 'Live provider streaming',
+    body: 'NVIDIA NIM, OpenAI, OpenRouter, Groq, Together, Fireworks, Ollama or a custom endpoint.',
+    color: 'primary' as const,
   },
   {
-    icon: Download,
-    title: 'Leave the phone when you are done',
-    body: 'Download the workspace as a ZIP through the Android share sheet, or push it to GitHub as one commit from Settings → GitHub.',
-    hint: 'ZIP · GITHUB',
+    icon: GitCompare,
+    title: 'Review before apply',
+    body: 'Proposed changes land in Diff Inspector with accept, discard and per-hunk controls.',
+    color: 'warning' as const,
   },
 ];
 
 export default function OnboardingScreen(): React.ReactElement {
   const { colors } = useTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
-  const [page, setPage] = useState(0);
-  const listRef = useRef<FlatList<TourPage>>(null);
-  const pageWidth = Math.max(280, width - 32);
 
   return (
     <Screen scroll>
@@ -77,13 +57,11 @@ export default function OnboardingScreen(): React.ReactElement {
         <Chip label="v1.0" tone="outline" />
       </View>
 
-      <IntroScene />
-
       <View style={styles.hero}>
+        <RajmaLogo size={104} />
         <Text style={[styles.brand, { color: colors.onSurface }]}>Rajma Chawal</Text>
         <Text style={[styles.tagline, { color: colors.onMuted }]}>
-          An Android coding agent that reads your workspace, plans in the open, proposes diffs,
-          and asks before it writes.
+          An Android coding agent that reads your workspace, proposes diffs, and asks before it writes.
         </Text>
         <View style={styles.heroChips}>
           <Chip label="STREAMING" tone="success" />
@@ -92,89 +70,52 @@ export default function OnboardingScreen(): React.ReactElement {
         </View>
       </View>
 
-      <View style={styles.tourHeader}>
-        <Text style={[styles.tourLabel, { color: colors.outline }]}>A QUICK TOUR</Text>
-        <Text style={[styles.tourCount, { color: colors.outline }]}>
-          {page + 1} / {TOUR.length}
-        </Text>
-      </View>
-
-      <FlatList
-        ref={listRef}
-        data={TOUR}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={(item) => item.title}
-        snapToInterval={pageWidth}
-        decelerationRate="fast"
-        style={styles.tourList}
-        onMomentumScrollEnd={(event) => {
-          const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
-          setPage(Math.max(0, Math.min(TOUR.length - 1, next)));
-        }}
-        renderItem={({ item }) => {
-          const Icon = item.icon;
+      <Card style={styles.features}>
+        {FEATURES.map((feature, index) => {
+          const Icon = feature.icon;
+          const iconColor =
+            feature.color === 'tertiary'
+              ? colors.tertiary
+              : feature.color === 'secondary'
+                ? colors.secondary
+                : feature.color === 'warning'
+                  ? colors.warning
+                  : colors.primary;
           return (
-            <View style={{ width: pageWidth }}>
-              <Card style={styles.tourCard} elevated>
-                <View style={styles.tourTop}>
-                  <View style={[styles.tourIcon, { backgroundColor: colors.accentSoft }]}>
-                    <Icon color={colors.primary} size={20} />
-                  </View>
-                  <Text style={[styles.tourHint, { color: colors.outline }]}>{item.hint}</Text>
-                </View>
-                <Text style={[styles.tourTitle, { color: colors.onSurface }]}>{item.title}</Text>
-                <Text style={[styles.tourBody, { color: colors.onMuted }]}>{item.body}</Text>
-              </Card>
+            <View
+              key={feature.title}
+              style={[
+                styles.featureRow,
+                index > 0 ? { borderTopWidth: 1, borderTopColor: colors.border } : null,
+              ]}
+            >
+              <View style={[styles.featureIcon, { backgroundColor: colors.surfaceHigh }]}>
+                <Icon color={iconColor} size={17} />
+              </View>
+              <View style={styles.featureText}>
+                <Text style={[styles.featureTitle, { color: colors.onSurface }]}>{feature.title}</Text>
+                <Text style={[styles.featureBody, { color: colors.onMuted }]}>{feature.body}</Text>
+              </View>
             </View>
           );
-        }}
-      />
-
-      <View style={styles.dots}>
-        {TOUR.map((item, index) => (
-          <Pressable
-            key={item.title}
-            accessibilityRole="button"
-            accessibilityLabel={`Go to tour page ${index + 1}`}
-            onPress={() => {
-              listRef.current?.scrollToOffset({ offset: index * pageWidth, animated: true });
-              setPage(index);
-            }}
-            style={[
-              styles.dot,
-              {
-                width: index === page ? 20 : 6,
-                backgroundColor: index === page ? colors.primary : colors.outlineVariant,
-              },
-            ]}
-          />
-        ))}
-      </View>
+        })}
+      </Card>
 
       <Card style={styles.stepsCard} elevated>
         <View style={styles.stepsHeader}>
           <Text style={[styles.stepsTitle, { color: colors.onSurface }]}>Setup takes three steps</Text>
-          <GitCompare color={colors.primary} size={16} />
+          <Sparkles color={colors.primary} size={16} />
         </View>
         <View style={styles.stepsRow}>
           {['Provider', 'API key', 'Model'].map((label, index) => (
             <React.Fragment key={label}>
               <View style={styles.stepItem}>
-                <View
-                  style={[
-                    styles.stepCircle,
-                    { backgroundColor: colors.accentSoft, borderColor: colors.primaryContainer },
-                  ]}
-                >
+                <View style={[styles.stepCircle, { backgroundColor: colors.accentSoft, borderColor: colors.primaryContainer }]}>
                   <Text style={[styles.stepNumber, { color: colors.primary }]}>{index + 1}</Text>
                 </View>
                 <Text style={[styles.stepLabel, { color: colors.onMuted }]}>{label}</Text>
               </View>
-              {index < 2 ? (
-                <View style={[styles.stepLine, { backgroundColor: colors.outlineVariant }]} />
-              ) : null}
+              {index < 2 ? <View style={[styles.stepLine, { backgroundColor: colors.outlineVariant }]} /> : null}
             </React.Fragment>
           ))}
         </View>
@@ -195,8 +136,7 @@ export default function OnboardingScreen(): React.ReactElement {
       </Card>
 
       <Text style={[styles.footer, { color: colors.outline }]}>
-        API keys are stored in the Android Keystore via SecureStore and never written to logs. The
-        workspace, sessions and file ownership stay on this device.
+        API keys are stored in the Android Keystore via SecureStore and never written to logs.
       </Text>
     </Screen>
   );
@@ -205,40 +145,29 @@ export default function OnboardingScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: spacing.md },
   topSpacer: { flex: 1 },
-  hero: { alignItems: 'center', gap: 10, paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  hero: { alignItems: 'center', gap: 12, paddingVertical: spacing.xl },
   brand: { fontFamily: fonts.bold, fontSize: 32, letterSpacing: -0.6 },
   tagline: {
     fontFamily: fonts.regular,
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: 'center',
-    maxWidth: 340,
+    maxWidth: 330,
   },
   heroChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 4 },
-  tourHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tourLabel: { fontFamily: fonts.monoSemibold, fontSize: 9, letterSpacing: 1.1 },
-  tourCount: { fontFamily: fonts.mono, fontSize: 9 },
-  tourList: { marginHorizontal: -16 },
-  tourCard: { marginHorizontal: 16, padding: spacing.lg, gap: 8, minHeight: 178 },
-  tourTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tourIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
+  features: { padding: 0, marginBottom: spacing.lg },
+  featureRow: { flexDirection: 'row', gap: 12, padding: spacing.md },
+  featureIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tourHint: { fontFamily: fonts.mono, fontSize: 8, letterSpacing: 0.7 },
-  tourTitle: { fontFamily: fonts.semibold, fontSize: 18, letterSpacing: -0.2 },
-  tourBody: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 19 },
-  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 12 },
-  dot: { height: 6, borderRadius: 3 },
-  stepsCard: { gap: 14, marginTop: 4, marginBottom: spacing.lg },
+  featureText: { flex: 1, gap: 3 },
+  featureTitle: { fontFamily: fonts.semibold, fontSize: 13 },
+  featureBody: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 17 },
+  stepsCard: { gap: 14, marginBottom: spacing.lg },
   stepsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepsTitle: { fontFamily: fonts.semibold, fontSize: 15 },
   stepsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },

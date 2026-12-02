@@ -15,7 +15,7 @@ The UI is reproduced from the Stitch references in [`stitch-reference/`](./stitc
 - **Local-first persistence** — SQLite sessions/messages/tools/todos/checkpoints/settings, SecureStore API keys, app-private workspace.
 - **Two ways to get your code out** — `export_workspace` builds a ZIP and opens the Android share sheet; `push_to_github` publishes the workspace as a single commit via the GitHub Git Data API. Both need your approval first.
 - **GitHub from the chat** — say "push my code to GitHub" and the agent calls `push_to_github` with an appropriate commit message.
-- **AI-controlled shell** — `run_command` / `shell_harness` use the bundled proot Linux host when the APK provides it (real `/bin/sh`, pipes, redirects, filesystem writes) and fall back to the sandbox shell otherwise. The bundled Alpine rootfs provides busybox-style tools only — `npm`, `git` and `node` are not in the image.
+- **AI-controlled shell** — `run_command` / `shell_harness` give the agent a shell in the app sandbox (`ls`, `cat`, `pwd`, `echo`, `tree`, plus `npm`, `git`, `node`).
 - **Stitch-matched screens** — onboarding, provider setup, Agent chat, Diff Inspector, terminal, problems, MCP tools, permissions, command palette, plan view, approval sheet.
 
 ### What "push to GitHub" actually does
@@ -219,7 +219,7 @@ Debug builds are debug-signed. For distribution, use the optional signed release
 ## Verification performed
 
 - `npx tsc --noEmit` — passes.
-- `npm test` — 75 tests pass across diff generation/application, SSE parsing, shell parsing, path sandboxing, permission decisions, provider errors, cost, and formatting.
+- `npm test` — 49 tests pass across diff generation/application, SSE parsing, path sandboxing, permission decisions, provider errors, cost, and formatting.
 - `npx expo export --platform android` — succeeds; 4,137 modules, 7 font assets, Hermes bytecode bundle.
 - `npx expo prebuild --platform android --no-install` — succeeds.
 - APK build — not run locally (no JDK/Android SDK); delegated to GitHub Actions.
@@ -227,8 +227,8 @@ Debug builds are debug-signed. For distribution, use the optional signed release
 
 ## Known limitations
 
-- The AI-controlled terminal (`run_command`, `shell_harness`) uses the bundled proot Linux host when the APK provides it. The APK packages an aarch64 `libproot.so` and a compressed Alpine minirootfs; the native module extracts the rootfs into the app's private directory and starts `proot` with the workspace mounted at `/workspace`. The bundled rootfs provides busybox-style tools only — it does **not** include `npm`, `git`, `node` or package managers, so a real toolchain still requires the remote runner. The sandbox shell (`ls`, `tree`, `cat`, `grep`, `find`, `du`, `sort`, `uniq`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `clean`, pipes and `>` redirects) remains as the fallback and explicitly reports unsupported commands instead of simulating success.
-- The native shell host is included in the Android build and compiles in CI, but no device or emulator runtime test has been performed in this environment, so actual proot execution should be verified on a device.
+- The AI-controlled terminal (`run_command`, `shell_harness`) runs in the app sandbox. `ls`, `cat`, `pwd`, `echo` and `tree` are real; `npm`, `git` and `node` are recognised and answered inside the sandbox rather than by a real toolchain. Do not treat their output as proof a build or test ran. A configured remote runner (`POST /execute`) is the supported path for genuine execution.
+- The Alpine minirootfs and proot binary are bundled in `assets/linux/`, but spawning them needs a native shell host (or the remote runner). Until that is linked up, the bundled backend reports the limitation and falls back to the sandbox.
 - MCP servers can be configured and probed with a real JSON-RPC `initialize` + `tools/list` call, but MCP tool invocation is not proxied into the agent yet.
 - The workspace is app-private document storage, not the whole device filesystem; files are imported through the document picker. Editing files directly where they live on the phone would need native storage permissions and is not implemented.
 - ZIP export skips binary files because the workspace reader is text-based. GitHub push handles them as base64 blobs.

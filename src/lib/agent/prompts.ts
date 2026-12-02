@@ -29,14 +29,8 @@ Shell honesty:
 
 const MODE_INSTRUCTIONS: Record<AgentMode, string> = {
   ask: `Mode: ASK. Answer questions about the workspace and code. You may use read-only tools (list_files, read_file, search_files) but do not modify files or run commands.`,
-  agent: `Mode: AGENT. You can inspect the workspace and make changes with tools. For any task with more than one meaningful step, call update_plan first with concrete steps, then call update_plan again as each step starts and finishes. Keep exactly one step running. Summarize what changed and what remains.`,
-  plan: `Mode: PLAN. Research with read-only tools, then call update_plan with a numbered, concrete implementation plan. Do not modify files or run commands. Every step should name real file paths and a verification action. After the plan is saved, summarize the risks and the recommended first step.`,
-};
-
-const EFFORT_INSTRUCTIONS: Record<NexusSettings['parameters']['reasoningBudget'], string> = {
-  low: `Effort: LOW. Move quickly. Prefer one or two focused reads, keep the plan to 3-5 steps, and avoid speculative refactors.`,
-  medium: `Effort: MEDIUM. Balance speed and thoroughness. Read the files you will change, verify imports, and keep the plan to 5-8 steps.`,
-  high: `Effort: HIGH. Be thorough. Inspect related files and tests, consider edge cases and regressions, and keep the plan updated as evidence changes.`,
+  agent: `Mode: AGENT. You can inspect the workspace and make changes with tools. Plan with todo_write for multi-step work, then execute. Summarize what changed and what remains.`,
+  plan: `Mode: PLAN. Produce a numbered implementation plan only. Do not call tools and do not modify files. The app will convert your numbered lines into a reviewable plan. End with concrete file paths and verification steps.`,
 };
 
 export function buildSystemPrompt(input: SystemPromptInput): string {
@@ -44,7 +38,6 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   const sections: string[] = [
     CORE_IDENTITY,
     MODE_INSTRUCTIONS[mode],
-    EFFORT_INSTRUCTIONS[settings.parameters.reasoningBudget],
     `Active model: ${modelId}. Provider: ${settings.providerId}.`,
     `Approval gate: ${settings.parameters.approvalGate ? 'ON (writes and network calls need confirmation)' : 'OFF for permitted writes'}.`,
     `Reasoning budget: ${settings.parameters.reasoningBudget}. Auto-compact: ${settings.parameters.autoCompact ? 'on' : 'off'}.`,

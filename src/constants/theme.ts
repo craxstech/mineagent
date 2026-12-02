@@ -1,9 +1,3 @@
-/**
- * Graphite & Ember design tokens.
- *
- * Warm graphite surfaces, ember-orange accents and a cream light theme.
- * Typography is IBM Plex Sans for UI text and JetBrains Mono for code.
- */
 export interface Palette {
   background: string;
   surfaceLowest: string;
@@ -39,71 +33,71 @@ export interface Palette {
 }
 
 export const darkPalette: Palette = {
-  background: '#101214',
-  surfaceLowest: '#0C0E10',
-  surfaceLow: '#16191C',
-  surface: '#1C2024',
-  surfaceHigh: '#24292D',
-  surfaceHighest: '#2B3035',
-  primary: '#D88B55',
-  primaryContainer: '#B96F3F',
-  onPrimary: '#1B120A',
-  secondary: '#9DB4A6',
-  tertiary: '#70B58A',
-  error: '#D77A74',
-  warning: '#E0B26A',
-  destructive: '#D77A74',
-  onSurface: '#E8E6DF',
-  onMuted: '#A0A39F',
-  outline: '#7A7D79',
-  outlineVariant: '#2B3035',
-  border: '#2B3035',
-  overlay: 'rgba(6, 7, 8, 0.78)',
-  accentSoft: 'rgba(216, 139, 85, 0.14)',
-  cyanSoft: 'rgba(157, 180, 166, 0.12)',
-  greenSoft: 'rgba(112, 181, 138, 0.14)',
-  redSoft: 'rgba(215, 122, 116, 0.14)',
-  diffAddBackground: 'rgba(112, 181, 138, 0.16)',
-  diffDelBackground: 'rgba(215, 122, 116, 0.16)',
-  diffAddText: '#8FD3A8',
-  diffDelText: '#E39A95',
-  codeBackground: '#0C0E10',
-  terminalBackground: '#0A0C0E',
-  tabBar: '#121518',
+  background: '#101418',
+  surfaceLowest: '#0b0e13',
+  surfaceLow: '#191c21',
+  surface: '#1d2025',
+  surfaceHigh: '#272a2f',
+  surfaceHighest: '#32353a',
+  primary: '#cabeff',
+  primaryContainer: '#947dff',
+  onPrimary: '#1c0062',
+  secondary: '#47fce1',
+  tertiary: '#4be177',
+  error: '#ffb4ab',
+  warning: '#ffd479',
+  destructive: '#ff6b6b',
+  onSurface: '#e1e2e9',
+  onMuted: '#c9c4d8',
+  outline: '#938ea1',
+  outlineVariant: '#484555',
+  border: '#2b2e35',
+  overlay: 'rgba(4, 6, 9, 0.72)',
+  accentSoft: 'rgba(202, 190, 255, 0.12)',
+  cyanSoft: 'rgba(71, 252, 225, 0.12)',
+  greenSoft: 'rgba(75, 225, 119, 0.12)',
+  redSoft: 'rgba(255, 107, 107, 0.14)',
+  diffAddBackground: 'rgba(38, 166, 91, 0.22)',
+  diffDelBackground: 'rgba(190, 42, 42, 0.22)',
+  diffAddText: '#7af0a4',
+  diffDelText: '#ff9b9b',
+  codeBackground: '#0b0e13',
+  terminalBackground: '#07090c',
+  tabBar: '#0c1015',
 };
 
 export const lightPalette: Palette = {
-  background: '#F5F4F0',
-  surfaceLowest: '#FFFFFF',
-  surfaceLow: '#EFEDE7',
-  surface: '#FFFFFF',
-  surfaceHigh: '#E9E6DE',
-  surfaceHighest: '#DDD9CF',
-  primary: '#B96F3F',
-  primaryContainer: '#D88B55',
-  onPrimary: '#FFF9F2',
-  secondary: '#4F6F5E',
-  tertiary: '#2F7D52',
-  error: '#B3261E',
-  warning: '#8A5A00',
-  destructive: '#B3261E',
-  onSurface: '#222522',
-  onMuted: '#5F625D',
-  outline: '#8A8C86',
-  outlineVariant: '#D3D0C7',
-  border: '#DDD9CF',
-  overlay: 'rgba(26, 24, 20, 0.42)',
-  accentSoft: 'rgba(185, 111, 63, 0.10)',
-  cyanSoft: 'rgba(79, 111, 94, 0.10)',
-  greenSoft: 'rgba(47, 125, 82, 0.10)',
+  background: '#f6f6fb',
+  surfaceLowest: '#ffffff',
+  surfaceLow: '#f1f1f8',
+  surface: '#e9e9f2',
+  surfaceHigh: '#dedeea',
+  surfaceHighest: '#d1d1e0',
+  primary: '#5b3cc4',
+  primaryContainer: '#cabeff',
+  onPrimary: '#ffffff',
+  secondary: '#007a6e',
+  tertiary: '#157a3d',
+  error: '#b3261e',
+  warning: '#8a5a00',
+  destructive: '#b3261e',
+  onSurface: '#16161d',
+  onMuted: '#55556a',
+  outline: '#73737f',
+  outlineVariant: '#c8c8d4',
+  border: '#dcdce8',
+  overlay: 'rgba(20, 20, 32, 0.4)',
+  accentSoft: 'rgba(91, 60, 196, 0.10)',
+  cyanSoft: 'rgba(0, 122, 110, 0.10)',
+  greenSoft: 'rgba(21, 122, 61, 0.10)',
   redSoft: 'rgba(179, 38, 30, 0.10)',
-  diffAddBackground: 'rgba(47, 125, 82, 0.14)',
-  diffDelBackground: 'rgba(179, 38, 30, 0.12)',
-  diffAddText: '#1F6B43',
-  diffDelText: '#9B1C1C',
-  codeBackground: '#FBFAF7',
-  terminalBackground: '#14171A',
-  tabBar: '#FFFFFF',
+  diffAddBackground: 'rgba(38, 166, 91, 0.16)',
+  diffDelBackground: 'rgba(190, 42, 42, 0.14)',
+  diffAddText: '#0f6b34',
+  diffDelText: '#9b1c1c',
+  codeBackground: '#ffffff',
+  terminalBackground: '#12151c',
+  tabBar: '#ffffff',
 };
 
 export const spacing = {
@@ -116,74 +110,22 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
   full: 999,
 } as const;
 
-export interface FontSet {
-  regular: string;
-  medium: string;
-  semibold: string;
-  bold: string;
-  mono: string;
-  monoMedium: string;
-  monoSemibold: string;
-}
-
-export const fonts: FontSet = {
-  regular: 'IBMPlexSans_400Regular',
-  medium: 'IBMPlexSans_500Medium',
-  semibold: 'IBMPlexSans_600SemiBold',
-  bold: 'IBMPlexSans_700Bold',
+export const fonts = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
   mono: 'JetBrainsMono_400Regular',
   monoMedium: 'JetBrainsMono_500Medium',
   monoSemibold: 'JetBrainsMono_600SemiBold',
-};
-
-export type FontChoice = 'plex' | 'system' | 'mono';
-export type TextSizeChoice = 'small' | 'default' | 'large' | 'xlarge';
-
-export const TEXT_SIZE_OPTIONS: Array<{ value: TextSizeChoice; label: string; scale: number }> = [
-  { value: 'small', label: 'Small', scale: 0.9 },
-  { value: 'default', label: 'Default', scale: 1 },
-  { value: 'large', label: 'Large', scale: 1.12 },
-  { value: 'xlarge', label: 'Extra large', scale: 1.24 },
-];
-
-export function textScaleFor(size: TextSizeChoice): number {
-  return TEXT_SIZE_OPTIONS.find((option) => option.value === size)?.scale ?? 1;
-}
-
-export const FONT_OPTIONS: Array<{ value: FontChoice; label: string; description: string }> = [
-  { value: 'plex', label: 'IBM Plex Sans', description: 'Warm, technical, designed for interfaces.' },
-  { value: 'system', label: 'System', description: 'Use the device default sans-serif font.' },
-  { value: 'mono', label: 'JetBrains Mono', description: 'Monospaced text for code-heavy reading.' },
-];
-
-export function fontsFor(choice: FontChoice): typeof fonts {
-  if (choice === 'mono') {
-    return {
-      ...fonts,
-      regular: fonts.mono,
-      medium: fonts.monoMedium,
-      semibold: fonts.monoSemibold,
-      bold: fonts.monoSemibold,
-    };
-  }
-  if (choice === 'system') {
-    return {
-      ...fonts,
-      regular: 'sans-serif',
-      medium: 'sans-serif-medium',
-      semibold: 'sans-serif-medium',
-      bold: 'sans-serif',
-    };
-  }
-  return fonts;
-}
+} as const;
 
 interface TypeToken {
   fontFamily: string;
@@ -194,30 +136,16 @@ interface TypeToken {
 }
 
 export const typeScale: Record<string, TypeToken> = {
-  display: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6 },
-  headlineLg: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 30, fontWeight: '600', letterSpacing: -0.3 },
+  display: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  headlineLg: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 30, fontWeight: '600' },
   headlineMd: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, fontWeight: '600' },
-  headlineSm: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  headlineSm: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   bodyLg: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  bodyMd: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, fontWeight: '400' },
-  bodySm: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  labelMd: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  labelSm: { fontFamily: fonts.monoMedium, fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.4 },
-  codeLg: { fontFamily: fonts.monoMedium, fontSize: 14, lineHeight: 21, fontWeight: '500' },
-  codeMd: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 20, fontWeight: '400' },
-  codeSm: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 18, fontWeight: '400' },
+  bodyMd: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  bodySm: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  labelMd: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  labelSm: { fontFamily: fonts.monoMedium, fontSize: 10, lineHeight: 13, fontWeight: '600' },
+  codeLg: { fontFamily: fonts.monoMedium, fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  codeMd: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  codeSm: { fontFamily: fonts.mono, fontSize: 11, lineHeight: 15, fontWeight: '400' },
 };
-
-export function scaleTypeScale(scale: number): Record<string, TypeToken> {
-  if (scale === 1) return typeScale;
-  return Object.fromEntries(
-    Object.entries(typeScale).map(([key, token]) => [
-      key,
-      {
-        ...token,
-        fontSize: Math.round(token.fontSize * scale * 10) / 10,
-        lineHeight: Math.round(token.lineHeight * scale * 10) / 10,
-      },
-    ]),
-  );
-}

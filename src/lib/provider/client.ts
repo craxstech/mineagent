@@ -92,15 +92,6 @@ function usesMaxCompletionTokens(id: ProviderId, model: string): boolean {
   return /^(o\d|gpt-5)/i.test(model);
 }
 
-/**
- * Reasoning effort is only sent to providers and models that document it.
- * Sending it to a plain chat model makes some gateways reject the request.
- */
-function supportsReasoningEffort(id: ProviderId, model: string): boolean {
-  if (!['openai', 'openrouter', 'groq', 'nvidia', 'fireworks'].includes(id)) return false;
-  return /(^o[1-9]|gpt-5|gpt-oss|deepseek-r1|reasoning|qwq)/i.test(model);
-}
-
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -360,9 +351,6 @@ export async function streamChatCompletion(options: ChatStreamOptions): Promise<
   if (tools && tools.length > 0) {
     body.tools = tools;
     body.tool_choice = 'auto';
-  }
-  if (supportsReasoningEffort(config.id, model)) {
-    body.reasoning_effort = parameters.reasoningBudget;
   }
   if (supportsStreamUsage(config.id)) {
     body.stream_options = { include_usage: true };

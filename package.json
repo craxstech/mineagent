@@ -12,16 +12,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.mjs\"",
-    "prebuild": "expo prebuild --platform android --no-install && node scripts/restrict-arm64.mjs",
+    "prebuild": "expo prebuild --platform android --no-install",
     "bundle:android": "expo export --platform android --output-dir dist-bundle"
   },
   "dependencies": {
-    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
-    "@rajmachawal/rajma-shell": "file:modules/rajma-shell",
+    "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.0",
-    "expo-asset": "~58.0.21",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
@@ -38,6 +36,7 @@
     "expo-system-ui": "~58.0.7",
     "jszip": "^3.10.2",
     "lucide-react-native": "^1.85.0",
+    "nativewind": "^4.2.7",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
@@ -46,10 +45,10 @@
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-worklets": "^0.13.0",
+    "tailwindcss": "^3.4.17",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@expo/config-plugins": "^58.0.14",
     "@types/react": "~19.3.0",
     "babel-preset-expo": "^58.0.27",
     "typescript": "~6.0.3"

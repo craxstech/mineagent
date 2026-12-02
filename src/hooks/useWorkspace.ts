@@ -4,7 +4,6 @@ import {
   listWorkspace,
   type WorkspaceEntry,
 } from '@/lib/storage/workspace';
-import { listSessionFiles, type SessionFileRecord } from '@/lib/storage/db';
 
 export function useWorkspaceFiles(recursive = true, limit = 500) {
   return useQuery<WorkspaceEntry[]>({
@@ -17,13 +16,5 @@ export function useWorkspaceInfo() {
   return useQuery({
     queryKey: ['workspace', 'info'],
     queryFn: getWorkspaceInfo,
-  });
-}
-
-export function useSessionFiles(sessionId: string | null) {
-  return useQuery<SessionFileRecord[]>({
-    queryKey: ['workspace', 'session-files', sessionId],
-    queryFn: () => (sessionId ? listSessionFiles(sessionId) : Promise.resolve([])),
-    enabled: Boolean(sessionId),
   });
 }

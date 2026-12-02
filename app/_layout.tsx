@@ -1,3 +1,4 @@
+import '../global.css';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
@@ -6,10 +7,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
-import { IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans/500Medium';
-import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
-import { IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans/700Bold';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
 import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
@@ -17,18 +18,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useTheme } from '@/hooks/useTheme';
 import { RajmaLogo } from '@/components/ui/RajmaLogo';
-import { darkPalette, fonts, textScaleFor } from '@/constants/theme';
-import { installUiPreferences, setUiPreferences } from '@/lib/ui/preferences';
-
-installUiPreferences();
-
-function syncUiPreferences(): void {
-  const { settings } = useSettingsStore.getState();
-  setUiPreferences(settings.fontChoice, textScaleFor(settings.textSize));
-}
-
-syncUiPreferences();
-useSettingsStore.subscribe(syncUiPreferences);
+import { darkPalette, fonts } from '@/constants/theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,10 +50,10 @@ export default function RootLayout(): React.ReactElement {
   const hydrateSessions = useChatStore((state) => state.hydrateSessions);
   const [bootError, setBootError] = useState<string | null>(null);
   const [fontsLoaded, fontError] = useFonts({
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
     JetBrainsMono_400Regular,
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,

@@ -27,7 +27,7 @@ import {
 } from 'lucide-react-native';
 import type { WorkspaceEntry } from '@/lib/storage/workspace';
 import { importFilesFromPicker } from '@/lib/storage/workspace';
-import { useSessionFiles, useWorkspaceFiles, useWorkspaceInfo } from '@/hooks/useWorkspace';
+import { useWorkspaceFiles, useWorkspaceInfo } from '@/hooks/useWorkspace';
 import { useChatStore } from '@/stores/chatStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTheme } from '@/hooks/useTheme';
@@ -56,37 +56,24 @@ export default function WorkspaceScreen(): React.ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<'session' | 'all'>('session');
   const [importing, setImporting] = useState(false);
   const filesQuery = useWorkspaceFiles(true, 800);
   const infoQuery = useWorkspaceInfo();
   const pendingDiff = useChatStore((state) => state.pendingDiff);
-  const activeSessionId = useChatStore((state) => state.activeSessionId);
-  const sessions = useChatStore((state) => state.sessions);
-  const activeSession = sessions.find((session) => session.id === activeSessionId);
-  const sessionFilesQuery = useSessionFiles(activeSessionId);
   const providerId = useSettingsStore((state) => state.settings.providerId);
 
   const entries = useMemo(() => filesQuery.data ?? [], [filesQuery.data]);
-  const sessionPaths = useMemo(
-    () => new Set((sessionFilesQuery.data ?? []).map((file) => file.path)),
-    [sessionFilesQuery.data],
-  );
-  const scoped = useMemo(
-    () => (scope === 'session' ? entries.filter((entry) => sessionPaths.has(entry.path)) : entries),
-    [entries, scope, sessionPaths],
-  );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return scoped;
-    return scoped.filter((entry) => entry.path.toLowerCase().includes(needle));
-  }, [scoped, query]);
+    if (!needle) return entries;
+    return entries.filter((entry) => entry.path.toLowerCase().includes(needle));
+  }, [entries, query]);
 
   const fileCount = infoQuery.data?.files ?? entries.filter((entry) => !entry.isDirectory).length;
   const totalBytes = infoQuery.data?.bytes ?? entries.reduce((sum, entry) => sum + entry.size, 0);
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([filesQuery.refetch(), infoQuery.refetch(), sessionFilesQuery.refetch()]);
+    await Promise.all([filesQuery.refetch(), infoQuery.refetch()]);
   };
 
   const importFiles = async (): Promise<void> => {
@@ -245,58 +232,8 @@ export default function WorkspaceScreen(): React.ReactElement {
               ) : null}
             </View>
 
-            <View style={styles.scopeRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: scope === 'session' }}
-                onPress={() => setScope('session')}
-                style={[
-                  styles.scopeChip,
-                  {
-                    backgroundColor: scope === 'session' ? colors.primary : colors.surface,
-                    borderColor: scope === 'session' ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.scopeText,
-                    { color: scope === 'session' ? colors.onPrimary : colors.onMuted },
-                  ]}
-                >
-                  This session
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: scope === 'all' }}
-                onPress={() => setScope('all')}
-                style={[
-                  styles.scopeChip,
-                  {
-                    backgroundColor: scope === 'all' ? colors.primary : colors.surface,
-                    borderColor: scope === 'all' ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.scopeText,
-                    { color: scope === 'all' ? colors.onPrimary : colors.onMuted },
-                  ]}
-                >
-                  All files
-                </Text>
-              </Pressable>
-              <Text numberOfLines={1} style={[styles.scopeMeta, { color: colors.outline }]}>
-                {activeSession?.title ?? 'No session'} · {sessionPaths.size} changed
-              </Text>
-            </View>
-
             <View style={styles.treeHeader}>
-              <Text style={[styles.treeTitle, { color: colors.outline }]}>
-                {scope === 'session' ? 'SESSION FILES' : 'PROJECT TREE'}
-              </Text>
+              <Text style={[styles.treeTitle, { color: colors.outline }]}>PROJECT TREE</Text>
               <Text style={[styles.treeCount, { color: colors.outline }]}>
                 {filtered.length} shown
               </Text>
@@ -306,18 +243,6 @@ export default function WorkspaceScreen(): React.ReactElement {
         ListEmptyComponent={
           filesQuery.isLoading ? (
             <Text style={[styles.loading, { color: colors.onMuted }]}>Loading workspace…</Text>
-          ) : scope === 'session' && !query ? (
-            <EmptyState
-              icon={<Folder color={colors.primary} size={26} />}
-              title="No files changed in this session"
-              body={
-                activeSession
-                  ? `Files created or edited by “${activeSession.title}” appear here. The agent records each write automatically.`
-                  : 'Start a session and ask the agent to create or edit a file. Files are grouped by the session that changed them.'
-              }
-              actionLabel="Browse all files"
-              onAction={() => setScope('all')}
-            />
           ) : (
             <EmptyState
               icon={<Globe color={colors.primary} size={26} />}
@@ -333,7 +258,7 @@ export default function WorkspaceScreen(): React.ReactElement {
           )
         }
         renderItem={({ item }) => {
-          const depth = scope === 'session' ? 0 : Math.max(0, item.path.split('/').length - 1);
+          const depth = Math.max(0, item.path.split('/').length - 1);
           return (
             <Pressable
               accessibilityRole="button"
@@ -350,7 +275,7 @@ export default function WorkspaceScreen(): React.ReactElement {
             >
               <FileGlyph entry={item} color={item.isDirectory ? colors.primary : colors.secondary} />
               <Text numberOfLines={1} style={[styles.fileName, { color: colors.onSurface }]}>
-                {scope === 'session' ? item.path : item.name}
+                {item.name}
               </Text>
               {!item.isDirectory ? (
                 <>
@@ -451,15 +376,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
   },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 12, paddingVertical: 5 },
-  scopeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  scopeChip: {
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  scopeText: { fontFamily: fonts.semibold, fontSize: 10 },
-  scopeMeta: { flex: 1, fontFamily: fonts.mono, fontSize: 8.5, textAlign: 'right' },
   treeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
