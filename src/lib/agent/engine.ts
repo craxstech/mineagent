@@ -30,8 +30,13 @@ import { emptyUsage, estimateTokens } from '@/utils/cost';
 import { uid } from '@/utils/id';
 import { titleFromPrompt } from '@/utils/format';
 
-const MAX_TOOL_ROUNDS = 8;
+const EFFORT_TOOL_ROUNDS: Record<'low' | 'medium' | 'high', number> = {
+  low: 3,
+  medium: 6,
+  high: 12,
+};
 const READ_ONLY_TOOLS = new Set(['list_files', 'read_file', 'search_files']);
+const PLAN_TOOLS = new Set([...READ_ONLY_TOOLS, 'update_plan']);
 const autoApprovedPermissions = new Set<string>();
 let activeController: AbortController | null = null;
 
@@ -196,6 +201,9 @@ async function executeTool(
     if (result.todos) {
       useChatStore.getState().setTodos(result.todos);
     }
+    if (result.plan) {
+      useChatStore.getState().setPlan(result.plan);
+    }
     if (toolCall.name === 'save_checkpoint') {
       const label = typeof toolCall.arguments.label === 'string' ? toolCall.arguments.label : 'Checkpoint';
       const entries = await listWorkspace('', true, 400);
@@ -332,13 +340,19 @@ async function runTurn(
         const fn = schema.function as { name?: string } | undefined;
         return fn?.name ? READ_ONLY_TOOLS.has(fn.name) : false;
       });
+    } else {
+      tools = toolSchemas().filter((schema) => {
+        const fn = schema.function as { name?: string } | undefined;
+        return fn?.name ? PLAN_TOOLS.has(fn.name) : false;
+      });
     }
+    const maxToolRounds = EFFORT_TOOL_ROUNDS[settings.parameters.reasoningBudget];
 
     let currentResult = await runStreamingRound(apiMessages, tools, controller.signal);
     turnUsage = addUsage(turnUsage, currentResult.usage);
     streamed = currentResult.content;
 
-    while (currentResult.toolCalls.length > 0 && rounds < MAX_TOOL_ROUNDS) {
+    while (currentResult.toolCalls.length > 0 && rounds < maxToolRounds) {
       rounds += 1;
       const assistantMessage: ChatMessage = {
         id: uid('msg'),
@@ -370,11 +384,13 @@ async function runTurn(
         const decision = decidePermission(spec, useSettingsStore.getState().settings);
         let blockedReason: string | null = null;
         const allowedByMode =
-          mode === 'agent' || (mode === 'ask' && READ_ONLY_TOOLS.has(toolCall.name));
+          mode === 'agent' ||
+          (mode === 'ask' && READ_ONLY_TOOLS.has(toolCall.name)) ||
+          (mode === 'plan' && PLAN_TOOLS.has(toolCall.name));
         if (!allowedByMode) {
           blockedReason =
             mode === 'plan'
-              ? 'Tools are disabled in Plan mode. Switch to Agent mode to execute changes.'
+              ? 'Plan mode only allows read-only inspection and update_plan. Switch to Agent mode to execute changes.'
               : 'This tool is not available in Ask mode. Switch to Agent mode to modify the workspace.';
         } else if (decision.action === 'block') {
           blockedReason = decision.reason;
@@ -479,9 +495,20 @@ async function runTurn(
           useChatStore.getState().setPlan({ title: 'Plan', steps, startedAt: Date.now() });
         }
       }
-    } else if (rounds >= MAX_TOOL_ROUNDS) {
+    } else if (rounds >= maxToolRounds) {
+      if (currentResult.content.trim()) {
+        useChatStore.getState().addMessage({
+          id: uid('msg'),
+          sessionId,
+          role: 'assistant',
+          content: currentResult.content,
+          createdAt: Date.now(),
+          modelId,
+          usage: currentResult.usage,
+        });
+      }
       useChatStore.getState().setStreamError(
-        `Stopped after ${MAX_TOOL_ROUNDS} tool rounds. Send a follow-up to continue.`,
+        `Stopped after ${maxToolRounds} tool rounds at ${settings.parameters.reasoningBudget} effort. Raise effort or send a follow-up to continue.`,
       );
     }
 

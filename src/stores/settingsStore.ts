@@ -45,6 +45,9 @@ export const DEFAULT_SETTINGS: NexusSettings = {
     network: true,
     autoApproveReads: true,
   },
+  textSize: 'default',
+  fontChoice: 'plex',
+  language: 'en',
   workspaceUri: null,
   executionBackendUrl: '',
   executionBackendToken: '',
@@ -76,6 +79,22 @@ function mergeSettings(base: NexusSettings, raw: Record<string, unknown>): Nexus
   const parameters = asRecord(raw.parameters);
   const permissions = asRecord(raw.permissions);
   const theme = raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : base.theme;
+  const textSize =
+    raw.textSize === 'small' ||
+    raw.textSize === 'default' ||
+    raw.textSize === 'large' ||
+    raw.textSize === 'xlarge'
+      ? raw.textSize
+      : base.textSize;
+  const fontChoice =
+    raw.fontChoice === 'plex' || raw.fontChoice === 'system' || raw.fontChoice === 'mono'
+      ? raw.fontChoice
+      : base.fontChoice;
+  const language =
+    typeof raw.language === 'string' &&
+    ['en', 'hi', 'es', 'fr', 'de', 'pt', 'ja', 'zh', 'ar'].includes(raw.language)
+      ? (raw.language as NexusSettings['language'])
+      : base.language;
   const providerId = typeof raw.providerId === 'string' && raw.providerId in PROVIDER_BY_ID
     ? (raw.providerId as ProviderId)
     : base.providerId;
@@ -92,6 +111,9 @@ function mergeSettings(base: NexusSettings, raw: Record<string, unknown>): Nexus
   const settings: NexusSettings = {
     ...base,
     theme,
+    textSize,
+    fontChoice,
+    language,
     providerId,
     modelId: typeof raw.modelId === 'string' ? raw.modelId : base.modelId,
     parameters: {

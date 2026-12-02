@@ -1,5 +1,9 @@
 export type ThemeMode = 'dark' | 'light';
 export type AgentMode = 'ask' | 'agent' | 'plan';
+export type EffortLevel = 'low' | 'medium' | 'high';
+export type TextSizeChoice = 'small' | 'default' | 'large' | 'xlarge';
+export type FontChoice = 'plex' | 'system' | 'mono';
+export type LanguageCode = 'en' | 'hi' | 'es' | 'fr' | 'de' | 'pt' | 'ja' | 'zh' | 'ar';
 
 export type ProviderId =
   | 'nvidia'
@@ -183,6 +187,9 @@ export interface NexusSettings {
   modelId: string;
   parameters: ModelParameters;
   permissions: PermissionSettings;
+  textSize: TextSizeChoice;
+  fontChoice: FontChoice;
+  language: LanguageCode;
   workspaceUri: string | null;
   executionBackendUrl: string;
   executionBackendToken: string;
@@ -241,6 +248,7 @@ export interface ChatCompletionRequest {
   temperature?: number;
   max_tokens?: number;
   top_p?: number;
+  reasoning_effort?: EffortLevel;
   tools?: Array<Record<string, unknown>>;
 }
 

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "scheme": "rajmachawal",
     "ios": {
       "supportsTablet": true
@@ -15,9 +15,10 @@
       "versionCode": 1,
       "allowBackup": false,
       "minSdkVersion": 28,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#101418"
+        "backgroundColor": "#F5F4F0"
       },
       "permissions": [
         "android.permission.INTERNET",
@@ -36,7 +37,7 @@
           "image": "./assets/splash.png",
           "imageWidth": 300,
           "resizeMode": "contain",
-          "backgroundColor": "#101418"
+          "backgroundColor": "#F5F4F0"
         }
       ],
       [
@@ -46,7 +47,8 @@
           "useSQLCipher": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/with-bundled-linux"
     ],
     "experiments": {
       "typedRoutes": false,

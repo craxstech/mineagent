@@ -1,4 +1,4 @@
-import type { NexusSettings, TodoItem } from '@/types';
+import type { NexusSettings, PlanState, TodoItem } from '@/types';
 import type { FileDiff } from '@/utils/diff';
 import type { ToolPermission } from '@/lib/agent/permissions';
 
@@ -13,8 +13,8 @@ import {
   searchWorkspace,
   writeWorkspaceFile,
 } from '@/lib/storage/workspace';
-import { UnsupportedCommandError, resolveExecutionBackend } from '@/lib/terminal/backend';
-import { isBundledLinuxAvailable } from '@/lib/terminal/bundled-linux';
+
+import { recordSessionFile } from '@/lib/storage/db';
 import { createUnifiedDiff } from '@/utils/diff';
 import { uid } from '@/utils/id';
 
@@ -23,6 +23,7 @@ export interface ToolRunResult {
   diff?: FileDiff;
   proposed?: { path: string; content: string; diff: FileDiff; before: string; summary?: string };
   todos?: TodoItem[];
+  plan?: PlanState;
 }
 
 export interface ToolContext {
@@ -237,7 +238,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
       required: ['path', 'content'],
       additionalProperties: false,
     },
-    async execute(args) {
+    async execute(args, context) {
       const path = argString(args, 'path');
       const content = argString(args, 'content');
       if (BufferByteLength(content) > MAX_CONTENT_BYTES) {
@@ -251,6 +252,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
         before = '';
       }
       await writeWorkspaceFile(path, content);
+      await recordSessionFile(context.sessionId, path, before ? 'write' : 'create');
       const diff = createUnifiedDiff(path, before, content);
       return {
         output: `Wrote ${path} (+${diff.additions} -${diff.deletions}).`,
@@ -273,7 +275,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
       required: ['path', 'old_text', 'new_text'],
       additionalProperties: false,
     },
-    async execute(args) {
+    async execute(args, context) {
       const path = argString(args, 'path');
       const oldText = argString(args, 'old_text');
       const newText = argString(args, 'new_text');
@@ -289,6 +291,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
         ? before.split(oldText).join(newText)
         : before.replace(oldText, newText);
       await writeWorkspaceFile(path, after);
+      await recordSessionFile(context.sessionId, path, 'edit');
       const diff = createUnifiedDiff(path, before, after);
       return {
         output: `Edited ${path} (${replaceAll ? occurrences : 1} replacement${occurrences === 1 ? '' : 's'}, +${diff.additions} -${diff.deletions}).`,
@@ -353,7 +356,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
   {
     name: 'shell_harness',
     description:
-      'Open an interactive shell harness. Returns structured process info (stdout, stderr, exit code, duration) instead of formatted text. AI can chain commands, pipe output, and use npm/git/node commands.',
+      'Run a workspace command through the bundled proot Linux host when the APK provides it (real pipes, redirects and /workspace access), otherwise the in-app sandbox. Returns structured stdout/stderr/exit information. The bundled image provides busybox-style tools, not npm, git or node.',
     permission: 'command',
     parameters: {
       type: 'object',
@@ -386,7 +389,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
   {
     name: 'run_command',
     description:
-      'Run a development command. Supports npm, git, node, ls, cat, echo, pwd, and more. Returns structured JSON when harness=true. Commands run in app workspace with /workspace mounted.',
+      'Run a workspace command. Uses the bundled proot Linux host when available, otherwise the in-app sandbox shell. npm, git, node and package installs are not included; use a remote runner for those.',
     permission: 'command',
     parameters: {
       type: 'object',
@@ -574,6 +577,75 @@ export const AGENT_TOOLS: ToolSpec[] = [
         const message = error instanceof Error ? error.message : 'GitHub push failed.';
         return { output: `Push failed: ${message}` };
       }
+    },
+  },
+  {
+    name: 'update_plan',
+    description:
+      'Create or update the visible implementation plan for this session. Call it at the start of multi-step work, then call it again as steps start and finish so progress stays accurate. Mark exactly one step running at a time.',
+    permission: 'none',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Short plan title, e.g. "Add OAuth login".' },
+        steps: {
+          type: 'array',
+          description: 'Ordered plan steps. Replaces the previous plan.',
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'What this step does.' },
+              status: {
+                type: 'string',
+                enum: ['pending', 'running', 'done', 'failed'],
+                description: 'Current step status. Defaults to pending.',
+              },
+            },
+            required: ['title'],
+          },
+        },
+      },
+      required: ['steps'],
+      additionalProperties: false,
+    },
+    async execute(args, context) {
+      const rawSteps = Array.isArray(args.steps) ? args.steps : [];
+      const steps = rawSteps.slice(0, 16).map((raw, index) => {
+        const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+        const statusValue = argString(record, 'status', 'pending');
+        const status: PlanState['steps'][number]['status'] =
+          statusValue === 'running' || statusValue === 'done' || statusValue === 'failed'
+            ? statusValue
+            : 'pending';
+        return {
+          id: `plan_${index}_${Date.now().toString(36)}`,
+          title: argString(record, 'title').slice(0, 220) || `Step ${index + 1}`,
+          status,
+        };
+      });
+      if (steps.length === 0) {
+        return { output: 'Plan cleared. Provide at least one step to start a plan.', plan: undefined };
+      }
+      const plan: PlanState = {
+        title: argString(args, 'title', 'Plan').slice(0, 80) || 'Plan',
+        steps,
+        startedAt: Date.now(),
+      };
+      const done = steps.filter((step) => step.status === 'done').length;
+      const running = steps.find((step) => step.status === 'running');
+      return {
+        output: [
+          `Plan: ${plan.title} (${done}/${steps.length} done)`,
+          ...steps.map(
+            (step) =>
+              `${step.status === 'done' ? '[x]' : step.status === 'running' ? '[>]' : step.status === 'failed' ? '[!]' : '[ ]'} ${step.title}`,
+          ),
+          running ? `Now running: ${running.title}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        plan,
+      };
     },
   },
   {
