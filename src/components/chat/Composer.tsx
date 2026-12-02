@@ -9,22 +9,23 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   ArrowUp,
   AtSign,
-  FilePlus2,
+  Flame,
   Paperclip,
   Search,
   Square,
   X,
 } from 'lucide-react-native';
-import type { AgentMode } from '@/types';
+import type { AgentMode, EffortLevel } from '@/types';
 import { useTheme } from '@/hooks/useTheme';
-import { fonts, radius, spacing } from '@/constants/theme';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { listWorkspace, type WorkspaceEntry } from '@/lib/storage/workspace';
-import { Chip } from '@/components/ui/Chip';
 import { clamp } from '@/utils/format';
+import { useTranslation } from '@/lib/i18n';
 
 interface ComposerProps {
   onSend: (text: string, mode: AgentMode, attachments: string[]) => void | Promise<void>;
@@ -47,10 +48,10 @@ const SLASH_COMMANDS: SlashCommand[] = [
   { command: '/sessions', label: 'Sessions', description: 'Browse saved sessions', route: '/(tabs)/sessions' },
   { command: '/workspace', label: 'Workspace', description: 'Browse project files', route: '/(tabs)/workspace' },
   { command: '/diff', label: 'Diff Inspector', description: 'Review proposed changes', route: '/workspace/diff' },
-  { command: '/terminal', label: 'Terminal', description: 'Open the sandbox terminal', route: '/workspace/terminal' },
+  { command: '/terminal', label: 'Terminal', description: 'Open the Linux / sandbox shell', route: '/workspace/terminal' },
   { command: '/palette', label: 'Command palette', description: 'Jump to any screen or action', route: '/command-palette' },
   { command: '/permissions', label: 'Permissions', description: 'Review tool permissions', route: '/tools/permissions' },
-  { command: '/settings', label: 'Settings', description: 'Provider, model and theme', route: '/(tabs)/settings' },
+  { command: '/settings', label: 'Settings', description: 'Provider, model, text and language', route: '/(tabs)/settings' },
   { command: '/export', label: 'Export session', description: 'Share this conversation as Markdown', action: 'export' },
   { command: '/clear', label: 'Clear input', description: 'Clear the composer', action: 'clear' },
   { command: '/stop', label: 'Stop generation', description: 'Cancel the current response', action: 'stop' },
@@ -62,9 +63,19 @@ const MODE_OPTIONS: Array<{ value: AgentMode; label: string }> = [
   { value: 'plan', label: 'Plan' },
 ];
 
+const EFFORT_OPTIONS: Array<{ value: EffortLevel; label: string; hint: string }> = [
+  { value: 'low', label: 'Low', hint: 'Fast, fewer tool rounds' },
+  { value: 'medium', label: 'Med', hint: 'Balanced tool budget' },
+  { value: 'high', label: 'High', hint: 'Deep planning and more rounds' },
+];
+
 export function Composer({ onSend, onStop, streaming, disabled = false, onCommand }: ComposerProps): React.ReactElement {
-  const { colors } = useTheme();
+  const { colors, fonts, radius } = useTheme();
+  const { t } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const settings = useSettingsStore((state) => state.settings);
+  const updateParameters = useSettingsStore((state) => state.updateParameters);
   const [text, setText] = useState('');
   const [mode, setMode] = useState<AgentMode>('agent');
   const [attachments, setAttachments] = useState<string[]>([]);
@@ -73,6 +84,10 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
   const [pickerMode, setPickerMode] = useState<'attach' | 'mention'>('attach');
   const [files, setFiles] = useState<WorkspaceEntry[]>([]);
   const [fileQuery, setFileQuery] = useState('');
+  const [effortOpen, setEffortOpen] = useState(false);
+
+  const effort = settings.parameters.reasoningBudget;
+  const effortLabel = EFFORT_OPTIONS.find((option) => option.value === effort)?.label ?? 'Med';
 
   const slashMatches = useMemo(() => {
     if (!text.startsWith('/') || text.includes('\n')) return [];
@@ -143,8 +158,24 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
     await onSend(trimmed, mode, usedAttachments);
   };
 
+  const cycleEffort = (): void => {
+    const index = EFFORT_OPTIONS.findIndex((option) => option.value === effort);
+    const next = EFFORT_OPTIONS[(index + 1) % EFFORT_OPTIONS.length]?.value ?? 'medium';
+    void Haptics.selectionAsync();
+    updateParameters({ reasoningBudget: next });
+  };
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
+      ]}
+    >
       {slashMatches.length > 0 ? (
         <View style={[styles.slashMenu, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
           {slashMatches.map((entry) => (
@@ -157,9 +188,13 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
                 { backgroundColor: pressed ? colors.surfaceHighest : 'transparent' },
               ]}
             >
-              <Text style={[styles.slashCommand, { color: colors.primary }]}>{entry.command}</Text>
-              <Text style={[styles.slashLabel, { color: colors.onSurface }]}>{entry.label}</Text>
-              <Text numberOfLines={1} style={[styles.slashDescription, { color: colors.outline }]}>
+              <Text style={[styles.slashCommand, { color: colors.primary, fontFamily: fonts.monoSemibold }]}>
+                {entry.command}
+              </Text>
+              <Text style={[styles.slashLabel, { color: colors.onSurface, fontFamily: fonts.medium }]}>
+                {entry.label}
+              </Text>
+              <Text numberOfLines={1} style={[styles.slashDescription, { color: colors.outline, fontFamily: fonts.regular }]}>
                 {entry.description}
               </Text>
             </Pressable>
@@ -170,8 +205,11 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
       {attachments.length > 0 ? (
         <View style={styles.attachmentRow}>
           {attachments.map((attachment) => (
-            <View key={attachment} style={[styles.attachmentChip, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
-              <Text numberOfLines={1} style={[styles.attachmentText, { color: colors.onMuted }]}>
+            <View
+              key={attachment}
+              style={[styles.attachmentChip, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}
+            >
+              <Text numberOfLines={1} style={[styles.attachmentText, { color: colors.onMuted, fontFamily: fonts.mono }]}>
                 {attachment}
               </Text>
               <Pressable
@@ -190,15 +228,16 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Describe a feature, refactor, or ask Rajma Chawal…"
+          placeholder={t('agent.placeholder')}
           placeholderTextColor={colors.outline}
           multiline
+          textAlignVertical="top"
           onContentSizeChange={(event) => {
-            setInputHeight(clamp(event.nativeEvent.contentSize.height + 12, 44, 132));
+            setInputHeight(clamp(event.nativeEvent.contentSize.height + 10, 44, 136));
           }}
           style={[
             styles.input,
-            { color: colors.onSurface, height: inputHeight },
+            { color: colors.onSurface, height: inputHeight, fontFamily: fonts.regular },
           ]}
         />
         <View style={styles.footer}>
@@ -210,17 +249,20 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
                   key={option.value}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  onPress={() => setMode(option.value)}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setMode(option.value);
+                  }}
                   style={[
                     styles.modeChip,
-                    { backgroundColor: active ? colors.primary : 'transparent' },
+                    { backgroundColor: active ? colors.primary : 'transparent', borderRadius: radius.full },
                   ]}
                 >
                   <Text
                     style={{
                       color: active ? colors.onPrimary : colors.onMuted,
                       fontFamily: active ? fonts.semibold : fonts.medium,
-                      fontSize: 11,
+                      fontSize: 10.5,
                     }}
                   >
                     {option.label}
@@ -232,11 +274,22 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={`Reasoning effort: ${effortLabel}`}
+              onPress={() => setEffortOpen(true)}
+              style={[styles.effort, { backgroundColor: colors.surfaceHigh, borderColor: colors.border, borderRadius: radius.full }]}
+            >
+              <Flame color={colors.primary} size={12} />
+              <Text style={[styles.effortText, { color: colors.onMuted, fontFamily: fonts.monoMedium }]}>
+                {effortLabel}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel="Mention a workspace file"
               onPress={() => void openPicker('mention')}
               style={styles.iconButton}
             >
-              <AtSign color={colors.onMuted} size={17} />
+              <AtSign color={colors.onMuted} size={16} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -244,7 +297,7 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
               onPress={() => void openPicker('attach')}
               style={styles.iconButton}
             >
-              <Paperclip color={colors.onMuted} size={17} />
+              <Paperclip color={colors.onMuted} size={16} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -264,17 +317,63 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
               ]}
             >
               {streaming ? (
-                <Square color={colors.onPrimary} size={15} fill={colors.onPrimary} />
+                <Square color={colors.onPrimary} size={14} fill={colors.onPrimary} />
               ) : (
-                <ArrowUp color={colors.onPrimary} size={18} strokeWidth={2.4} />
+                <ArrowUp color={colors.onPrimary} size={17} strokeWidth={2.5} />
               )}
             </Pressable>
           </View>
         </View>
       </View>
-      <Text style={[styles.hint, { color: colors.outline }]}>
-        Rajma Chawal can make mistakes. Review diffs before applying.
-      </Text>
+
+      <Modal visible={effortOpen} transparent animationType="fade" onRequestClose={() => setEffortOpen(false)}>
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setEffortOpen(false)}>
+          <Pressable
+            onPress={() => undefined}
+            style={[styles.effortCard, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+          >
+            <Text style={[styles.effortTitle, { color: colors.onSurface, fontFamily: fonts.semibold }]}>
+              Reasoning effort
+            </Text>
+            <Text style={[styles.effortBody, { color: colors.onMuted, fontFamily: fonts.regular }]}>
+              Effort sets the tool-round budget and is forwarded to providers that support reasoning_effort.
+            </Text>
+            {EFFORT_OPTIONS.map((option) => {
+              const active = option.value === effort;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    updateParameters({ reasoningBudget: option.value });
+                    setEffortOpen(false);
+                  }}
+                  style={[
+                    styles.effortRow,
+                    {
+                      backgroundColor: active ? colors.accentSoft : colors.surface,
+                      borderColor: active ? colors.primary : colors.border,
+                      borderRadius: radius.md,
+                    },
+                  ]}
+                >
+                  <View style={styles.effortRowText}>
+                    <Text style={[styles.effortRowLabel, { color: colors.onSurface, fontFamily: fonts.semibold }]}>
+                      {option.label}
+                    </Text>
+                    <Text style={[styles.effortRowHint, { color: colors.onMuted, fontFamily: fonts.regular }]}>
+                      {option.hint}
+                    </Text>
+                  </View>
+                  {active ? <Flame color={colors.primary} size={16} /> : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={pickerVisible} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
         <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={() => setPickerVisible(false)}>
@@ -283,7 +382,7 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
             onPress={() => undefined}
           >
             <View style={styles.pickerHeader}>
-              <Text style={[styles.pickerTitle, { color: colors.onSurface }]}>
+              <Text style={[styles.pickerTitle, { color: colors.onSurface, fontFamily: fonts.semibold }]}>
                 {pickerMode === 'mention' ? 'Mention a file' : 'Attach a file'}
               </Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setPickerVisible(false)}>
@@ -297,7 +396,7 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
                 onChangeText={setFileQuery}
                 placeholder="Filter workspace files"
                 placeholderTextColor={colors.outline}
-                style={[styles.searchInput, { color: colors.onSurface }]}
+                style={[styles.searchInput, { color: colors.onSurface, fontFamily: fonts.regular }]}
               />
             </View>
             <FlatList
@@ -306,7 +405,7 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
               style={styles.fileList}
               keyboardShouldPersistTaps="handled"
               ListEmptyComponent={
-                <Text style={[styles.emptyText, { color: colors.onMuted }]}>
+                <Text style={[styles.emptyText, { color: colors.onMuted, fontFamily: fonts.regular }]}>
                   No files yet. Import a project from the Workspace tab.
                 </Text>
               }
@@ -328,15 +427,14 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
                     { backgroundColor: pressed ? colors.surfaceHigh : 'transparent' },
                   ]}
                 >
-                  <FilePlus2 color={colors.secondary} size={14} />
-                  <Text numberOfLines={1} style={[styles.filePath, { color: colors.onSurface }]}>
+                  <Text numberOfLines={1} style={[styles.filePath, { color: colors.onSurface, fontFamily: fonts.mono }]}>
                     {item.path}
                   </Text>
-                  <Text style={[styles.fileSize, { color: colors.outline }]}>{item.size}B</Text>
+                  <Text style={[styles.fileSize, { color: colors.outline, fontFamily: fonts.mono }]}>{item.size}B</Text>
                 </Pressable>
               )}
             />
-            <Text style={[styles.pickerHint, { color: colors.outline }]}>
+            <Text style={[styles.pickerHint, { color: colors.outline, fontFamily: fonts.regular }]}>
               Attachments are read into the prompt; agent tools stay sandboxed to the workspace.
             </Text>
           </Pressable>
@@ -349,13 +447,12 @@ export function Composer({ onSend, onStop, streaming, disabled = false, onComman
 const styles = StyleSheet.create({
   container: {
     borderTopWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 12,
+    paddingTop: 8,
     gap: 6,
   },
   slashMenu: {
-    borderRadius: radius.md,
+    borderRadius: 14,
     borderWidth: 1,
     overflow: 'hidden',
     marginBottom: 2,
@@ -367,73 +464,94 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
-  slashCommand: { fontFamily: fonts.monoSemibold, fontSize: 11, width: 74 },
-  slashLabel: { fontFamily: fonts.medium, fontSize: 12 },
-  slashDescription: { fontFamily: fonts.regular, fontSize: 10, flex: 1 },
+  slashCommand: { fontSize: 11, width: 72 },
+  slashLabel: { fontSize: 12 },
+  slashDescription: { fontSize: 10, flex: 1 },
   attachmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   attachmentChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: radius.full,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
     maxWidth: '80%',
   },
-  attachmentText: { fontFamily: fonts.mono, fontSize: 10, flexShrink: 1 },
+  attachmentText: { fontSize: 10, flexShrink: 1 },
   composerCard: {
-    borderRadius: radius.lg,
+    borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 10,
-    paddingTop: 4,
+    paddingTop: 2,
     paddingBottom: 6,
-    gap: 4,
+    gap: 2,
   },
   input: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
     paddingTop: 8,
-    paddingBottom: 4,
+    paddingBottom: 2,
   },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  modes: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  modeChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.full, minHeight: 32, justifyContent: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  modes: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  modeChip: { paddingHorizontal: 9, paddingVertical: 5, minHeight: 30, justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  effort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    height: 30,
+    marginRight: 2,
+  },
+  effortText: { fontSize: 9.5 },
+  iconButton: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
+    width: 38,
+    height: 38,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hint: { fontFamily: fonts.regular, fontSize: 9.5, textAlign: 'center', paddingTop: 2 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
-  pickerCard: {
-    borderRadius: radius.lg,
+  backdrop: { flex: 1, justifyContent: 'flex-end', padding: 14 },
+  effortCard: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 8 },
+  effortTitle: { fontSize: 18 },
+  effortBody: { fontSize: 11.5, lineHeight: 17, marginBottom: 2 },
+  effortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     borderWidth: 1,
-    padding: spacing.md,
+    padding: 10,
+  },
+  effortRowText: { flex: 1, gap: 1 },
+  effortRowLabel: { fontSize: 13 },
+  effortRowHint: { fontSize: 10.5 },
+  pickerCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
     gap: 10,
     maxHeight: '72%',
   },
   pickerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pickerTitle: { fontFamily: fonts.semibold, fontSize: 15 },
+  pickerTitle: { fontSize: 15 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: radius.sm,
+    borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 10,
     height: 38,
   },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 13, paddingVertical: 6 },
+  searchInput: { flex: 1, fontSize: 13, paddingVertical: 6 },
   fileList: { maxHeight: 320 },
-  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.sm },
-  filePath: { fontFamily: fonts.mono, fontSize: 11, flex: 1 },
-  fileSize: { fontFamily: fonts.mono, fontSize: 9 },
-  emptyText: { fontFamily: fonts.regular, fontSize: 12, textAlign: 'center', paddingVertical: 24 },
-  pickerHint: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14 },
+  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8 },
+  filePath: { fontSize: 11, flex: 1 },
+  fileSize: { fontSize: 9 },
+  emptyText: { fontSize: 12, textAlign: 'center', paddingVertical: 24 },
+  pickerHint: { fontSize: 10, lineHeight: 14 },
 });

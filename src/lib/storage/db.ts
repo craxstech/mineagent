@@ -126,6 +126,15 @@ async function migrate(db: SQLiteDatabase): Promise<void> {
       snapshot TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS session_files (
+      session_id TEXT NOT NULL,
+      path TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'write',
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (session_id, path)
+    );
+    CREATE INDEX IF NOT EXISTS idx_session_files_session ON session_files (session_id, updated_at);
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL
@@ -266,8 +275,48 @@ export async function deleteSessionCascade(id: string): Promise<void> {
     await db.runAsync('DELETE FROM tool_executions WHERE session_id = ?', [id]);
     await db.runAsync('DELETE FROM todos WHERE session_id = ?', [id]);
     await db.runAsync('DELETE FROM checkpoints WHERE session_id = ?', [id]);
+    await db.runAsync('DELETE FROM session_files WHERE session_id = ?', [id]);
     await db.runAsync('DELETE FROM sessions WHERE id = ?', [id]);
   });
+}
+
+export interface SessionFileRecord {
+  sessionId: string;
+  path: string;
+  source: string;
+  updatedAt: number;
+}
+
+export async function recordSessionFile(
+  sessionId: string,
+  path: string,
+  source: 'write' | 'edit' | 'create' | 'delete' | 'propose' = 'write',
+): Promise<void> {
+  if (!sessionId || !path) return;
+  const db = await getDatabase();
+  await db.runAsync(
+    `INSERT INTO session_files (session_id, path, source, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(session_id, path) DO UPDATE SET source = excluded.source, updated_at = excluded.updated_at`,
+    [sessionId, path, source, Date.now()],
+  );
+}
+
+export async function listSessionFiles(sessionId: string): Promise<SessionFileRecord[]> {
+  if (!sessionId) return [];
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    session_id: string;
+    path: string;
+    source: string;
+    updated_at: number;
+  }>('SELECT * FROM session_files WHERE session_id = ? ORDER BY updated_at DESC', [sessionId]);
+  return rows.map((row) => ({
+    sessionId: row.session_id,
+    path: row.path,
+    source: row.source,
+    updatedAt: row.updated_at,
+  }));
 }
 
 export async function listMessages(sessionId: string): Promise<ChatMessage[]> {
@@ -440,6 +489,7 @@ export async function clearAllData(): Promise<void> {
     DELETE FROM tool_executions;
     DELETE FROM todos;
     DELETE FROM checkpoints;
+    DELETE FROM session_files;
     DELETE FROM sessions;
     DELETE FROM settings;
   `);

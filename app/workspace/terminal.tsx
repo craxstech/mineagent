@@ -27,7 +27,12 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import { resolveExecutionBackend, resolveBundledBackend, type CommandResult } from '@/lib/terminal/backend';
-import { isBundledLinuxAvailable, initBundledLinux, getBundledLinuxSize } from '@/lib/terminal/bundled-linux';
+import {
+  getBundledLinuxSize,
+  getBundledLinuxState,
+  initBundledLinux,
+  isBundledLinuxAvailable,
+} from '@/lib/terminal/bundled-linux';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTheme } from '@/hooks/useTheme';
 import { fonts, radius, spacing } from '@/constants/theme';
@@ -125,16 +130,26 @@ export default function TerminalScreen(): React.ReactElement {
     setBundledLoading(true);
     try {
       const success = await initBundledLinux();
+      const state = await getBundledLinuxState();
+      setBundledSize(await getBundledLinuxSize());
       if (success) {
-        const size = await getBundledLinuxSize();
-        setBundledSize(size);
         setBackendMode('bundled');
-        Alert.alert('Bundled Linux Ready', 'Linux environment is ready for use.');
+        Alert.alert(
+          'Bundled Linux ready',
+          'Alpine and proot are extracted on this device. Commands run inside proot with the workspace mounted at /workspace; pip/npm/git packages are not included in the image.',
+        );
       } else {
-        Alert.alert('Init Failed', 'Could not initialize bundled Linux environment.');
+        Alert.alert(
+          'Bundled Linux unavailable',
+          state.reason ??
+            'The native shell host could not prepare the bundled image. The in-app sandbox and remote runner still work.',
+        );
       }
     } catch (e) {
-      Alert.alert('Error', 'Failed to initialize bundled Linux.');
+      Alert.alert(
+        'Init failed',
+        e instanceof Error ? e.message : 'Could not initialize bundled Linux.',
+      );
     }
     setBundledLoading(false);
   };
@@ -309,8 +324,8 @@ export default function TerminalScreen(): React.ReactElement {
           {remoteLabel
             ? `Commands are POSTed to ${remoteUrl}/execute. Your runner is responsible for isolation.`
             : backendMode === 'bundled'
-            ? 'Bundled Linux terminal with npm, git, node, bash, sh, etc. Workspace mounted at /workspace.'
-            : 'The in-app shell supports help, pwd, ls, cat, head, tail, wc, echo, date, whoami and clear. Shell operators are rejected.'}
+            ? 'Alpine/proot runs through the RajmaShell native host with the workspace mounted at /workspace. The image ships busybox-style tools, not npm, git or node.'
+            : 'Sandbox shell: ls, tree, cat, head, tail, wc, grep, find, du, sort, uniq, mkdir, touch, cp, mv, rm, clean, pipes and > redirects. npm, git and node need Bundled Linux or a remote runner.'}
         </Text>
         <Text style={[styles.bannerMuted, { color: TERMINAL_MUTED }]}>
           Type <Text style={{ color: TERMINAL_CYAN }}>help</Text> for command help.
@@ -390,7 +405,7 @@ export default function TerminalScreen(): React.ReactElement {
       {backendMode !== 'bundled' && (
         <View style={styles.initRow}>
           <Button
-            label="Init Bundled Linux"
+            label="Init bundled Linux"
             onPress={initBundled}
             loading={bundledLoading}
             size="sm"

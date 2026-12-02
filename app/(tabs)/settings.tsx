@@ -2,18 +2,24 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Linking,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  Check,
   CheckCircle2,
   ChevronRight,
+  Eraser,
   Gauge,
   GitBranch,
+  HardDrive,
   KeyRound,
+  Languages,
   Moon,
   Plug,
   RefreshCw,
@@ -22,6 +28,7 @@ import {
   SlidersHorizontal,
   Sun,
   Trash2,
+  Type,
   XCircle,
 } from 'lucide-react-native';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -29,7 +36,19 @@ import { useChatStore } from '@/stores/chatStore';
 import { testConnection } from '@/lib/provider/client';
 import { PROVIDER_BY_ID } from '@/constants/providers';
 import { useTheme } from '@/hooks/useTheme';
-import { fonts, radius, spacing } from '@/constants/theme';
+import {
+  FONT_OPTIONS,
+  TEXT_SIZE_OPTIONS,
+  fonts,
+  radius,
+  spacing,
+} from '@/constants/theme';
+import { LANGUAGES } from '@/lib/i18n';
+import {
+  cleanWorkspaceArtifacts,
+  clearAppCache,
+  getCacheSize,
+} from '@/lib/storage/maintenance';
 import { Screen } from '@/components/ui/Screen';
 import { RajmaLogo } from '@/components/ui/RajmaLogo';
 import { Card } from '@/components/ui/Card';
@@ -40,7 +59,7 @@ import { ToggleRow } from '@/components/ui/ToggleRow';
 import { Input } from '@/components/ui/Input';
 import { StatusDot } from '@/components/ui/StatusDot';
 import { ProviderGlyph } from '@/components/setup/ProviderGlyph';
-import { formatRelativeTime } from '@/utils/format';
+import { formatBytes, formatRelativeTime } from '@/utils/format';
 
 export default function SettingsScreen(): React.ReactElement {
   const { colors } = useTheme();
@@ -71,6 +90,64 @@ export default function SettingsScreen(): React.ReactElement {
   const [savingGithub, setSavingGithub] = useState(false);
   const [testingGithub, setTestingGithub] = useState(false);
   const [githubStatus, setGithubStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [cacheSize, setCacheSize] = useState(0);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cleaningWorkspace, setCleaningWorkspace] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    void getCacheSize().then(setCacheSize).catch(() => setCacheSize(0));
+  }, []);
+
+  const clearCache = async (): Promise<void> => {
+    setClearingCache(true);
+    try {
+      const freed = await clearAppCache();
+      setCacheSize(await getCacheSize());
+      Alert.alert('Cache cleared', `${formatBytes(freed)} of temporary files were removed.`);
+    } catch (error) {
+      Alert.alert('Could not clear cache', error instanceof Error ? error.message : 'Unknown error.');
+    } finally {
+      setClearingCache(false);
+    }
+  };
+
+  const cleanWorkspace = (): void => {
+    Alert.alert(
+      'Clean build artifacts?',
+      'This deletes node_modules, .git, .expo, build, dist, android, ios and similar generated folders from the imported workspace. Source files stay. Re-import the project if you need those folders back.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clean',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setCleaningWorkspace(true);
+              try {
+                const result = await cleanWorkspaceArtifacts();
+                await queryClient.invalidateQueries({ queryKey: ['workspace'] });
+                Alert.alert(
+                  'Workspace cleaned',
+                  result.removed.length > 0
+                    ? `${formatBytes(result.bytes)} freed by removing ${result.removed.join(', ')}.`
+                    : 'No build folders were found in the workspace.',
+                );
+              } catch (error) {
+                Alert.alert(
+                  'Cleanup failed',
+                  error instanceof Error ? error.message : 'Unknown error.',
+                );
+              } finally {
+                setCleaningWorkspace(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
 
   useEffect(() => {
     let alive = true;
@@ -231,6 +308,16 @@ export default function SettingsScreen(): React.ReactElement {
   };
 
   const permissionCount = Object.values(settings.permissions).filter(Boolean).length;
+  const sizeIndex = Math.max(
+    0,
+    TEXT_SIZE_OPTIONS.findIndex((option) => option.value === settings.textSize),
+  );
+  const currentSize = TEXT_SIZE_OPTIONS[sizeIndex] ?? TEXT_SIZE_OPTIONS[1];
+  const changeTextSize = (delta: number): void => {
+    const next = TEXT_SIZE_OPTIONS[Math.min(TEXT_SIZE_OPTIONS.length - 1, Math.max(0, sizeIndex + delta))];
+    if (next) updateSettings({ textSize: next.value });
+  };
+  const language = LANGUAGES.find((entry) => entry.code === settings.language) ?? LANGUAGES[0];
 
   return (
     <Screen scroll edges={['top']}>
@@ -318,7 +405,7 @@ export default function SettingsScreen(): React.ReactElement {
       </Card>
 
       <Text style={[styles.sectionLabel, { color: colors.outline }]}>APPEARANCE</Text>
-      <Card>
+      <Card style={styles.stack}>
         <View style={styles.appearanceRow}>
           {settings.theme === 'dark' ? (
             <Moon color={colors.primary} size={16} />
@@ -336,6 +423,81 @@ export default function SettingsScreen(): React.ReactElement {
             onChange={setTheme}
           />
         </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={styles.appearanceRow}>
+          <Type color={colors.primary} size={16} />
+          <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Text size</Text>
+          <View style={styles.stepper}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Decrease text size"
+              accessibilityState={{ disabled: sizeIndex === 0 }}
+              disabled={sizeIndex === 0}
+              onPress={() => changeTextSize(-1)}
+              style={[
+                styles.stepButton,
+                {
+                  backgroundColor: colors.surfaceHigh,
+                  borderColor: colors.border,
+                  opacity: sizeIndex === 0 ? 0.4 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepText, { color: colors.onSurface }]}>−</Text>
+            </Pressable>
+            <Text style={[styles.stepValue, { color: colors.onMuted }]}>{currentSize?.label}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Increase text size"
+              accessibilityState={{ disabled: sizeIndex === TEXT_SIZE_OPTIONS.length - 1 }}
+              disabled={sizeIndex === TEXT_SIZE_OPTIONS.length - 1}
+              onPress={() => changeTextSize(1)}
+              style={[
+                styles.stepButton,
+                {
+                  backgroundColor: colors.surfaceHigh,
+                  borderColor: colors.border,
+                  opacity: sizeIndex === TEXT_SIZE_OPTIONS.length - 1 ? 0.4 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepText, { color: colors.onSurface }]}>+</Text>
+            </Pressable>
+          </View>
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={styles.appearanceRow}>
+          <Text style={[styles.rowLabel, { color: colors.onSurface, flex: 1 }]}>Font</Text>
+          <Segmented
+            compact
+            options={[
+              { value: 'plex', label: 'Plex' },
+              { value: 'system', label: 'System' },
+              { value: 'mono', label: 'Mono' },
+            ]}
+            value={settings.fontChoice}
+            onChange={(value) => updateSettings({ fontChoice: value })}
+          />
+        </View>
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          {FONT_OPTIONS.find((option) => option.value === settings.fontChoice)?.description}
+        </Text>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change app language"
+          onPress={() => setLanguageOpen(true)}
+          style={styles.appearanceRow}
+        >
+          <Languages color={colors.primary} size={16} />
+          <Text style={[styles.rowLabel, { color: colors.onSurface, flex: 1 }]}>Language</Text>
+          <Text style={[styles.stepValue, { color: colors.onMuted }]}>{language?.native}</Text>
+          <ChevronRight color={colors.outline} size={14} />
+        </Pressable>
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          Language applies to the navigation, agent home and composer. Code and tool output
+          stay in their original language.
+        </Text>
       </Card>
 
       <Text style={[styles.sectionLabel, { color: colors.outline }]}>AGENT SAFETY</Text>
@@ -516,9 +678,44 @@ export default function SettingsScreen(): React.ReactElement {
           <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Local sessions</Text>
           <Text style={[styles.dataValue, { color: colors.onMuted }]}>{sessions.length}</Text>
         </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={styles.dataRow}>
+          <View style={styles.inlineTitle}>
+            <HardDrive color={colors.secondary} size={15} />
+            <Text style={[styles.rowLabel, { color: colors.onSurface }]}>Temporary cache</Text>
+          </View>
+          <Text style={[styles.dataValue, { color: colors.onMuted }]}>{formatBytes(cacheSize)}</Text>
+        </View>
+        <View style={styles.inlineActions}>
+          <Button
+            label="Clear cache"
+            onPress={() => void clearCache()}
+            loading={clearingCache}
+            variant="outline"
+            size="sm"
+            style={styles.flexButton}
+            icon={<Eraser color={colors.primary} size={13} />}
+          />
+          <Button
+            label="Clean build artifacts"
+            onPress={cleanWorkspace}
+            loading={cleaningWorkspace}
+            variant="outline"
+            size="sm"
+            style={styles.flexButton}
+            icon={<Trash2 color={colors.primary} size={13} />}
+          />
+        </View>
         <Text style={[styles.hint, { color: colors.onMuted }]}>
-          Sessions, messages, tool logs, todos and checkpoints live in an on-device SQLite database.
-          API keys and runner tokens use SecureStore. There is no cloud sync in this build.
+          node_modules, .git, .expo, build, dist, android and ios are excluded from the workspace
+          listing. Cleaning them frees device space without touching source files. The APK itself
+          is compressed by the release build; runtime cleanup cannot shrink the installed binary.
+        </Text>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Text style={[styles.hint, { color: colors.onMuted }]}>
+          Sessions, messages, tool logs, todos, checkpoints and session file ownership live in an
+          on-device SQLite database. API keys and runner tokens use SecureStore. There is no cloud
+          sync in this build.
         </Text>
         <Button
           label="Erase all app data"
@@ -550,6 +747,50 @@ export default function SettingsScreen(): React.ReactElement {
           Rajma Chawal · 1.0.0 · Expo SDK 58 · React Native 0.88
         </Text>
       </View>
+
+      <Modal
+        visible={languageOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLanguageOpen(false)}
+      >
+        <Pressable
+          style={[styles.languageBackdrop, { backgroundColor: colors.overlay }]}
+          onPress={() => setLanguageOpen(false)}
+        >
+          <Pressable
+            onPress={() => undefined}
+            style={[styles.languageCard, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+          >
+            <Text style={[styles.languageTitle, { color: colors.onSurface }]}>App language</Text>
+            {LANGUAGES.map((entry) => {
+              const active = entry.code === settings.language;
+              return (
+                <Pressable
+                  key={entry.code}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    updateSettings({ language: entry.code });
+                    setLanguageOpen(false);
+                  }}
+                  style={[
+                    styles.languageRow,
+                    {
+                      backgroundColor: active ? colors.accentSoft : 'transparent',
+                      borderColor: active ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.languageNative, { color: colors.onSurface }]}>{entry.native}</Text>
+                  <Text style={[styles.languageLabel, { color: colors.outline }]}>{entry.label}</Text>
+                  {active ? <Check color={colors.primary} size={16} /> : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -598,6 +839,17 @@ const styles = StyleSheet.create({
   },
   linkText: { fontFamily: fonts.medium, fontSize: 11.5, flex: 1 },
   appearanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepButton: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { fontFamily: fonts.monoSemibold, fontSize: 15, lineHeight: 18 },
+  stepValue: { fontFamily: fonts.mono, fontSize: 10, minWidth: 64, textAlign: 'center' },
   rowLabel: { fontFamily: fonts.medium, fontSize: 13 },
   stack: { gap: 10, marginBottom: spacing.md },
   divider: { height: 1 },
@@ -614,4 +866,18 @@ const styles = StyleSheet.create({
   aboutText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 16 },
   aboutLink: { fontFamily: fonts.medium, fontSize: 11 },
   version: { fontFamily: fonts.mono, fontSize: 8.5, marginTop: 4 },
+  languageBackdrop: { flex: 1, justifyContent: 'center', padding: 20 },
+  languageCard: { borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 6 },
+  languageTitle: { fontFamily: fonts.semibold, fontSize: 18, marginBottom: 6 },
+  languageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  languageNative: { fontFamily: fonts.medium, fontSize: 13, flex: 1 },
+  languageLabel: { fontFamily: fonts.mono, fontSize: 9.5 },
 });
